@@ -55,7 +55,7 @@ class BuildManifests
     }
 
     /** copy-src init container of the build Job. */
-    public const INIT_IMAGE = 'ghcr.io/brf-tech/runr/reqs/alpine:3.20';
+    public const INIT_IMAGE = 'ghcr.io/brf-tech/runr/reqs/alpine:3.24';
 
     /**
      * Kaniko image for a region's build Job (registryImageRef() keeps a Docker Hub short name

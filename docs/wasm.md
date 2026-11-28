@@ -217,9 +217,12 @@ What the installer does on each selected node (`wasm-installer` DaemonSet, privi
    loops.
 
 When the installer is ready on a node, RunR labels it `runr.dev/wasm=true` and
-`runr.dev/wasm-<shim>=true`, then creates the RuntimeClasses and enables the Knative features. The
-install is idempotent: installing again changes and restarts nothing on a node that has
-everything.
+`runr.dev/wasm-<shim>=true`, then creates the RuntimeClasses and enables the Knative features.
+Knative's webhook reads them a while later, so the install then waits (up to 2 minutes) until a
+dry-run Knative Service with the shim's `runtimeClassName` and `nodeSelector` is accepted, and only
+then reports the region ready; a refusal that lasts ends the install with a warning in its log, not
+an error. The install is idempotent: installing again changes and restarts nothing on a node that
+has everything.
 
 **Changing shims or nodes** is another install with the new selection. A deselected shim loses
 its RuntimeClass and node labels before the installer removes its handler and binary; nodes

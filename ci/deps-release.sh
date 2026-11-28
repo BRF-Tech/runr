@@ -812,7 +812,7 @@ cmd_publish() {
 cmd_images() {
   load "$1"
   stopped && return 0
-  local commit tag version i run id status conclusion url latest dir f line ref digest arch idx got refs=() region n=0 bad=0 tree anon
+  local commit tag version i run id status conclusion url latest dir f line ref digest arch idx got pushed refs=() region n=0 bad=0 tree anon
   : "${GH_REPO:?}"
   if [ "$dry_run" = 1 ]; then
     tag="$BASE_TAG"; version="${BASE_TAG#v}"; commit="$PUBLIC_BASE"
@@ -864,8 +864,18 @@ cmd_images() {
         [[ "$ref" == *:latest ]] && [ "$latest" != "$tag" ] && continue
         idx="$(DOCKER_CONFIG="$anon" crane manifest "$ref" 2>&1)" || { echo "FAIL ${ref}: does not pull without credentials: $(tail -n 1 <<<"$idx")" >> "$st/images.txt"; bad=1; continue; }
         got="$(jq -r --arg a "$arch" '[.manifests[]? | select(.platform.os == "linux" and .platform.architecture == $a) | .digest][0] // empty' <<<"$idx")"
+        # a job that builds both platforms at once (the Spin shim, cross-built in the amd64 job)
+        # pushes an image index: the tag serves that index's entry for the platform
+        pushed=""
+        if [ -n "$got" ] && [ "$got" != "$digest" ]; then
+          pushed="$(DOCKER_CONFIG="$anon" crane manifest "${ref%:*}@${digest}" 2>/dev/null \
+            | jq -r --arg a "$arch" '[.manifests[]? | select(.platform.os == "linux" and .platform.architecture == $a) | .digest][0] // empty' 2>/dev/null || true)"
+        fi
         if [ "$got" = "$digest" ]; then
           echo "${ref} linux/${arch} ${digest}" >> "$st/images.txt"
+          n=$((n + 1))
+        elif [ -n "$pushed" ] && [ "$got" = "$pushed" ]; then
+          echo "${ref} linux/${arch} ${got} (of the index ${digest} the run pushed)" >> "$st/images.txt"
           n=$((n + 1))
         else
           echo "FAIL ${ref} linux/${arch}: ${got:-nothing}, the run pushed ${digest}" >> "$st/images.txt"

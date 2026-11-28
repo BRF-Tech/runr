@@ -8,13 +8,90 @@ did not change says so.
 
 ## [Unreleased]
 
+## [0.7.11] - 2026-11-29
+
+### Upgrade notes
+
+- **Upgrading from 0.7.10 needs no migration and no new value.** The API, Horizon, the scheduler
+  and Reverb restart once on the new image tag, and the region Job moves the region agent and the
+  event gateway (`agent`, `queue-consumer`) to 0.7.11 as in every release. A region that pulls
+  through a mirror of its own needs `agent:0.7.11`, `queue-consumer:0.7.11` and
+  `ghcr.io/brf-tech/runr/reqs/alpine:3.24` there first ([0.7.10 → 0.7.11 in
+  upgrade.md](docs/upgrade.md#0710--0711)).
+- **What a region runs keeps its Alpine image until RunR applies it again.** The sandbox, Kata and
+  WebAssembly installers on the nodes are not re-run for the new tag; builds, installs and
+  pre-pulls that start after the upgrade take Alpine 3.24, and the reqs mirror keeps 3.20 and 3.21.
+- **PHP 8.2 projects show the deprecation badge and get the reminders.** After 2026-12-31 the
+  version leaves the picker and its projects can no longer be saved or deployed; move them to PHP
+  8.3 or newer before then. Running deployments are never touched
+  ([Lifecycle](docs/runtimes.md#lifecycle)).
+- **From 0.7.9 or 0.7.8, upgrade straight to 0.7.11.** 0.7.10 built the region images on Alpine
+  3.24 and moved the Spin shim to v0.27.2-runr.3 and the supply-chain image to 1.1.4: a region
+  with WebAssembly support coming from 0.7.9 or earlier has its WebAssembly install run once by the
+  region Job (the shim binaries are replaced in place, one node at a time). 0.7.9 changed nothing an
+  installation runs.
+- **Back to 0.7.10 is a `helm rollback`**; nothing runs on the database.
+
 ### Changed
 
+- **PHP 8.2 is deprecated in the built-in catalog, its sunset its end of life (2026-12-31).** The
+  language bot of BRF-Tech/runr-runtimes deprecates a version once its end of life is near, in its
+  manifest's `versionDiscovery.lifecycle`; the bundled catalog (`api/resources/runtimes/builtin.json`,
+  `php artisan runtimes:bundle`) carries it, as the published runtime catalog already does: PHP
+  8.2 projects show the badge and the reminders, and the version leaves the picker after
+  2026-12-31, as at its end of life. Running deployments are never touched.
+- **RunR's helper images run on Alpine 3.24, not 3.20 and 3.21, both past their end of life**
+  (2026-04-01, 2026-11-01). The copy-src init container of a build Job
+  (`BuildManifests::INIT_IMAGE`), the sandbox, Kata (devmapper, KVM probe, drop-ins) and
+  WebAssembly installers, the demo's scheduled container, the e2e's Git source, the C and Rust
+  example runtimes, the console's starter manifest for a new runtime, and the images a region
+  pre-pulls (`knative.prepull_images`) name
+  `ghcr.io/brf-tech/runr/reqs/alpine:3.24`; Go functions run on it too (the built-in catalog's
+  `runImage`, bundled again from BRF-Tech/runr-runtimes). What RunR creates or applies from this
+  release on takes 3.24; a workload a region runs already keeps its image until RunR applies it
+  again, and the reqs mirror keeps 3.20 and 3.21 for it and for the installs of earlier releases.
+- **The dependency bots follow the base images RunR names.** A daily check
+  (`ci/check-base-images.sh`) reads every reference to the reqs mirror outside the tests and
+  lists, as report-only rows of the weekly summary, an Alpine, Node.js, Python, Go or Debian series
+  past or within 60 days of its end of life (with the places that name it) and a newer released
+  series upstream. The test bot moves no base image; a person does, and the row closes once the
+  check no longer finds it.
 - **Dockerfile base images: ghcr.io/brf-tech/runr/reqs/node 26-slim** (a new major version:
   ghcr.io/brf-tech/runr/reqs/node 24-slim → 26-slim, outside `24-slim` before; now `26-slim` in
   examples/mcp/node/Dockerfile). Nothing a release image ships changes: it lands on next.
 - **Sentry tunnel Go modules moved** (minor and patch updates, nothing a release image ships):
   github.com/redis/go-redis/v9 v9.24.0 → v9.24.1.
+
+### Fixed
+
+- **Opening the debug shell on a function whose image has no shell says so.** A .NET function runs
+  on Microsoft's chiseled runtime-deps image, which has no `/bin/sh`: the terminal showed only the
+  container runtime's raw exec error and, up to 15 seconds later, "[Process exited]". The session
+  now ends at once with "This function's image has no shell (/bin/sh), so a debug shell cannot run
+  in it" (`api.shell.no_shell`), the runtime's error above it.
+- **The e2e's shell tests run on Python's function, which has a shell.** They took the first ready
+  HTTP function: next to a runtime that sorts before Python and runs its functions on an image
+  without a shell, that was a function with nothing to run the shell in. The language bot of
+  BRF-Tech/runr-runtimes runs the main e2e on a dotnet candidate next to Python, and exec-dotnet's
+  functions run on Microsoft's chiseled runtime-deps image: `exec-ws-shell` failed ("Shell: marker
+  not found") with every dotnet case green. The shell tests now take Python's HTTP function, else
+  the first ready one (the debug shell now names such an image itself, above).
+- **The dependency test bot's release check reads an image index a job pushed for both
+  platforms.** The Spin shim's job builds linux/amd64 and linux/arm64 at once and pushes an image
+  index; `ci/deps-release.sh images` compared the tag's linux/amd64 image with that index's
+  digest, called the release's images wrong ("the registry does not serve what the run pushed")
+  and stopped v0.7.10 before its GitHub release, with every image right. The check now takes the
+  index's entry for the platform. The GitHub release of 0.7.10 was made by hand, with the bot's
+  notes.
+- **A WebAssembly install is ready only once Knative accepts a Wasm function's pod spec.** The
+  install turns on Knative's `runtimeClassName` and `nodeSelector` features and reported the
+  region ready at once, while Knative's webhook reads `config-features` a while later: until then
+  it refused a Wasm function's Knative Service, and functions deployed right after the install
+  failed ("Failed to apply Service"; the dependency bot's `ci.sh test-wasm` failed so in 3 of its 6
+  runs since 2026-11-14). The install now waits up to 2 minutes until a dry-run Knative Service
+  with the shim's RuntimeClass and node label is accepted, as the Kata and gVisor installs do; a
+  refusal that lasts is a warning in the install log. A deployment the cluster refuses also says
+  why now: its message carries the cluster's answer after "Failed to apply Service: <name>".
 
 ## [0.7.10] - 2026-11-28
 
@@ -5275,7 +5352,8 @@ Initial tagged release.
 - API gateways with routes, in-app notifications and support tickets.
 - Helm chart with a single-tenant / multi-tenant edition, an install form (`values.schema.json`), generated secrets and a Traefik ingress; a Docker Compose setup for development.
 
-[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.10...main
+[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.11...main
+[0.7.11]: https://github.com/brf-tech/runr/releases/tag/v0.7.11
 [0.7.10]: https://github.com/brf-tech/runr/releases/tag/v0.7.10
 [0.7.9]: https://github.com/brf-tech/runr/releases/tag/v0.7.9
 [0.7.8]: https://github.com/brf-tech/runr/releases/tag/v0.7.8

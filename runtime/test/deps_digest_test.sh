@@ -508,6 +508,41 @@ run 2026-12-08 "$f4"
   || fail "a later week: the summary with nothing open not closed, or a new one opened: $(state '[.[] | [.number, .title, .state]]')"
 echo "ok - a row landed on next is shipped in the last release once the check no longer reports it; a later week closes a summary with nothing open and opens none"
 
+# --- a base image series of ci/check-base-images.sh: a row, report only ---------------------------------
+# its end of life one row per series, a newer series one row per image; the plan tests neither; one
+# the check (every upstream read: "base" checked) no longer reports is closed, nothing without it
+cp "$GH_STATE" "$tmp/state-before-base"
+echo '[]' > "$GH_STATE"
+fb="$tmp/fbase"; mkdir -p "$fb"
+printf '%s\n\n%s\n' 'deps: base alpine 3.21 end of life 2026-11-01' 'alpine 3.21 reached its end of life on 2026-11-01 (endoflife.date), and RunR still names it:' > "$fb/base-alpine-3.21-eol.md"
+printf '%s\n\n%s\n' 'deps: base node 26 available' 'Upstream has a newer released series of node: **26**.' > "$fb/base-node-26.md"
+echo base > "$fb/checked"
+run 2027-01-04 "$fb"
+db="$(digest_of 2027-W01)"
+[ -n "$db" ] && has_row "$db" '["base-alpine-3.21","end of life 2026-11-01","new",null]' && has_row "$db" '["base-node","26","new",null]' \
+  || fail "the base rows: $(state '[.[] | [.number, .title]]') $(rows "${db:-0}")"
+grep -qF '| `base-alpine-3.21` <!-- runr-deps:row:base-alpine-3.21 --> | end of life 2026-11-01 | new |' <<<"$(body_of "$db")" \
+  && grep -qF 'report only: a person moves the references' <<<"$(body_of "$db")" || fail "the base row's cells: $(body_of "$db")"
+gh issue list > "$tmp/open.json"
+plan="$(bash "$root/ci/deps-plan.sh" "$tmp/open.json")" || fail "plan: ${plan}"
+[ "$(jq -c '[.tests[] | select(.ref | test(":base-"))]' <<<"$plan")" = '[]' ] || fail "the plan tests a base row: ${plan}"
+# an upstream did not answer ("base" not checked): the missing finding closes nothing
+rm "$fb/base-alpine-3.21-eol.md" "$fb/checked"
+run 2027-01-05 "$fb"
+has_row "$db" '["base-alpine-3.21","end of life 2026-11-01","new",null]' || fail "closed without the check: $(rows "$db")"
+# the references moved (the check read every upstream and no longer reports alpine 3.21): closed
+echo base > "$fb/checked"
+run 2027-01-06 "$fb"
+has_row "$db" '["base-alpine-3.21","end of life 2026-11-01","closed",null]' && has_row "$db" '["base-node","26","new",null]' \
+  || fail "the moved references: $(rows "$db")"
+# a newer series replaces the row of its image
+printf '%s\n\n%s\n' 'deps: base node 28 available' 'Upstream has a newer released series of node: **28**.' > "$fb/base-node-28.md"
+rm "$fb/base-node-26.md"
+run 2027-01-07 "$fb"
+has_row "$db" '["base-node","28","new",null]' && ! has_row "$db" '["base-node","26","new",null]' || fail "a newer series: $(rows "$db")"
+echo "ok - a base image series (ci/check-base-images.sh) is a row, report only: the plan tests none, the check closes one it no longer reports (every upstream read), a newer series replaces its image's row"
+cp "$tmp/state-before-base" "$GH_STATE"
+
 # --- apply: in order, {{key}} as the created number, one that needs a missing number skipped ----------
 jq -n '[{op: "create", key: "a", title: "deps: x [aaaaaaaa]: 1 update: y 1", labels: ["deps"], body: "x"},
         {op: "create", key: "digest", title: "deps: week 2027-W01", labels: [], body: "see #{{a}}"},

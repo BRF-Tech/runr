@@ -208,7 +208,10 @@ class KnativeDeployService
 
                 $success = $k8s->applyResource($manifest, $namespace);
                 if (! $success) {
-                    $this->fail($deployment, "Failed to apply {$manifest['kind']}: {$manifest['metadata']['name']}");
+                    // what the cluster answered (a webhook's refusal, a validation error), so the
+                    // deployment's message says why and not only what
+                    $why = (string) $k8s->lastApplyError();
+                    $this->fail($deployment, "Failed to apply {$manifest['kind']}: {$manifest['metadata']['name']}".($why !== '' ? " ({$why})" : ''));
 
                     return;
                 }

@@ -609,11 +609,11 @@ name: C
 extensions: [c, h]
 versions:
   - version: "17"
-    image: ghcr.io/brf-tech/runr/reqs/alpine:3.21
+    image: ghcr.io/brf-tech/runr/reqs/alpine:3.24
     default: true
 build:
   command: "apk add --no-cache gcc musl-dev >/dev/null && gcc -O2 -static -o /build/out/handler {file}"
-  runImage: ghcr.io/brf-tech/runr/reqs/alpine:3.21
+  runImage: ghcr.io/brf-tech/runr/reqs/alpine:3.24
   source: false
 run:
   mode: exec
@@ -889,7 +889,7 @@ A `build` section makes every saved version a build — the same pipeline Go use
 build:
   image: "{image}"                      # build image (default: the version image)
   command: "gcc -O2 -static -o /build/out/handler {file}"
-  runImage: ghcr.io/brf-tech/runr/reqs/alpine:3.21   # final image (default: the version image)
+  runImage: ghcr.io/brf-tech/runr/reqs/alpine:3.24   # final image (default: the version image)
   source: false                         # copy the code into /app/code of the final image (default true)
   files:                                # extra files placed next to the code before the build
     runr_wrapper_.go: {http: "…", schedule: "…"}
@@ -1484,7 +1484,7 @@ php artisan runtimes:bundle --check  # exit 1 when the bundle differs from the m
 |---|---|---|
 | `python`, `nodejs`, `php` | `http`, `schedule: native` | the image's own server (`server.py`, `server.js`, `server.php`) loads `RUNR_FILENAME` from `/app/code` and calls `RUNR_HANDLER(event, context)`; `requirements.txt`, `package.json`, `composer.json` trigger a dependency build in FaaS projects (Composer in the composer image, pinned to the runtime's PHP version) |
 | `pytorch`, `tensorflow` | `http`, `schedule: native` | Python 3.12 images with the ML stack preinstalled (`category: ml`), the same handler server as `python`; a CPU and a `-gpu` version each ([ML runtimes](#ml-runtimes)) |
-| `go` | `http`, `schedule: native`, `build` | the project's `.go` files are compiled together with RunR's Go wrapper for the trigger (`wrapper_http.go` / `wrapper_schedule.go` of the runtime, as `build.files`) into a static binary, `/app/handler` on `ghcr.io/brf-tech/runr/reqs/alpine:3.20` |
+| `go` | `http`, `schedule: native`, `build` | the project's `.go` files are compiled together with RunR's Go wrapper for the trigger (`wrapper_http.go` / `wrapper_schedule.go` of the runtime, as `build.files`) into a static binary, `/app/handler` on `ghcr.io/brf-tech/runr/reqs/alpine:3.24` |
 | `java` | `http`, `schedule: native`, `build` | Eclipse Temurin, the LTS lines (`21.0`, `25.0`: a version is the JDK's major, `.0`). Every save is built in the version image, the JDK: the project's `.java` files compiled with javac (`runr-build`; annotation processors such as Lombok run), the jars of a FaaS project's `pom.xml` (its compile and runtime dependencies) copied in by Maven's dependency plugin (`runr-deps`), the files of `src/main/resources` next to the classes. The function's image is the version image plus `/app/classes` and `/app/lib`; the image's handler server calls `public static Object handler(Map<String, Object> event, Map<String, Object> context)` of the class named like the entry file (`Main.java`, in any package), static or on an instance |
 | `dotnet` | `http`, `schedule: native`, `build` | C# on .NET (`10.0`; a version that is out, not a preview). Every save is built with the version's SDK (`runr-build`): the project's `.cs` files, its `Function.csproj` (the NuGet packages it names; RunR sets the target framework to the runtime version, whatever the project names) and RunR's handler server (Kestrel) into a self-contained application, `/app/handler` on Microsoft's chiseled `runtime-deps` image (`ghcr.io/brf-tech/runr/reqs/dotnet-runtime-deps:<version>-chiseled-extra`: no shell, ICU and time zones included). The server calls `public static object Handler(JsonNode? input, IDictionary<string, object?> context)`: the first parameter may also be a `JsonElement`, the raw body as a `string`, or any type the JSON body is deserialized into; the result may be a `Task`, and is serialized with System.Text.Json (camelCase) |
 | `ruby` | `http`, `schedule: native` | CRuby (`3.3`, `3.4`, `4.0`) with RunR's handler server (`server.rb`): `def handler(event, context)`, `def handler(event)`, or `def handler(event:, context:)` as on AWS Lambda; `event` has string keys, the result's keys may be symbols. A FaaS project's `Gemfile` (and `Gemfile.lock`) is installed with Bundler into `/app/gems`, standalone: the server puts the gems on the load path without Bundler resolving the Gemfile at every start. The image has no compiler: a gem with a C extension needs a precompiled platform gem |

@@ -33,7 +33,10 @@
 #   kind     group (a package group's minor and patch updates, or one release outside a constraint
 #            under <group>--<package>: version its fingerprint, updates, urgent, advisories), chart
 #            (version), knative (version: its newest minor), held (name, line, from, to, note: the
-#            hold's reason)
+#            hold's reason), base (a base image series RunR names from the reqs mirror,
+#            ci/check-base-images.sh: base-<name>-<series> "end of life <date>", base-<name> the
+#            newer series upstream; report only, the plan tests no such row, closed once the check
+#            no longer reports it)
 #   state    new | testing | green | landed (green, on next: ships with the next release) |
 #            shipped (release, url) | next update required (red: the earlier word) | needs
 #            attention | held | closed
@@ -125,6 +128,14 @@ def parse_finding:
       ($t | capture("^deps: (?<group>[a-z0-9-]+) \\[(?<version>[0-9a-f]{8})\\]: "))
       + {type: "finding", kind: "group", title: $t, body: $b, updates: ($m.updates // []), urgent: ($m.urgent // false), advisories: ($m.advisories // [])}
     elif ($t | test("^deps: [a-z0-9-]+ .+ [^ ]+ released \\(outside .*\\)$")) then empty
+    # a base image series of ci/check-base-images.sh (report only): its end of life, one row per
+    # series (base-alpine-3.21), or a newer series upstream, one row per image (base-alpine)
+    elif ($t | test("^deps: base [a-z]+ [0-9]+(\\.[0-9]+)? end of life [0-9]{4}-[0-9]{2}-[0-9]{2}$")) then
+      ($t | capture("^deps: base (?<n>[a-z]+) (?<s>[0-9.]+) end of life (?<d>[0-9-]+)$"))
+      | {type: "finding", kind: "base", group: "base-\(.n)-\(.s)", version: "end of life \(.d)", title: $t, body: $b}
+    elif ($t | test("^deps: base [a-z]+ [0-9]+(\\.[0-9]+)? available$")) then
+      ($t | capture("^deps: base (?<n>[a-z]+) (?<s>[0-9.]+) available$"))
+      | {type: "finding", kind: "base", group: "base-\(.n)", version: .s, title: $t, body: $b}
     elif ($t | test("^deps: [a-z0-9-]+ v?[0-9][0-9A-Za-z.-]* released$")) then
       ($t | capture("^deps: (?<group>[a-z0-9-]+) (?<version>v?[0-9][0-9A-Za-z.-]*) released$")) + {type: "finding", kind: "chart", title: $t, body: $b}
     elif ($t | test("^Knative 1\\.[0-9]+(, 1\\.[0-9]+)* released: update KNATIVE_K8S_COMPAT$")) then
@@ -137,7 +148,8 @@ def parse_finding:
 # a finding as a new row
 def line_new($date):
   {id, kind, group, version, title, state: "new", found: $date}
-  + (if .kind == "group" then {updates, urgent, advisories} else {} end);
+  + (if .kind == "group" then {updates, urgent, advisories} else {} end)
+  + (if .kind == "base" then {note: "report only: a person moves the references (the test bot moves no base image)"} else {} end);
 
 # the marker of a finding's issue of its own (a bump that needs a person): the plan reads its
 # group and updates as a package group's issue's
@@ -419,6 +431,13 @@ def file_main:
       elif ($r | is_open) then
         .lines |= map(if .id == $r.id then .state = "closed" | .note = "no longer found by the check of \($date)" | del(.issue, .item_kind) else . end)
       else . end)
+
+  # 6b. a base image series (ci/check-base-images.sh, report only) that the check, which read every
+  #     upstream ("base" checked), no longer reports: the references moved, closed
+  | (if ("base" | IN($checked[])) then
+       .lines |= map(if .kind == "base" and ((.id | IN($fids[])) | not) and is_open then
+                       .state = "closed" | .note = "no longer found by the check of \($date)" else . end)
+     else . end)
 
   # 7. a row whose issue was closed: closed (an incident's: back to new); the earlier bot's red and
   #    needs attention row of an open issue of its own: next update required; an open issue of a

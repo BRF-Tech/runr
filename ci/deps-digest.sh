@@ -4,8 +4,9 @@ set -euo pipefail
 # ── The dependency bots' weekly summary ──────────────────────────────────────
 # One issue per ISO week with movement, "deps: week 2026-W46", lists what the dependency bots
 # found and did: one row per dependency (a package group's minor and patch updates, a release
-# outside a constraint as a finding of its own, <group>--<package>, a Helm chart, Knative) with its
-# state, rendered from the data markers its body carries (ci/deps/digest.jq; the format, shared
+# outside a constraint as a finding of its own, <group>--<package>, a Helm chart, Knative; a base
+# image series RunR names, ci/check-base-images.sh, report only) with its state, rendered from
+# the data markers its body carries (ci/deps/digest.jq; the format, shared
 # with filex's bot, in docs/development.md → Dependency test bot → The weekly summary). A security
 # finding is a row like any other (Note "security: <advisory>", tested the same day). The test bot
 # attempts every row on its weekly run; an update it cannot move mechanically, or whose suites

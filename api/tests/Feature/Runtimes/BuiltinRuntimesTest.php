@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Runtimes;
 
+use App\Models\ExecutorImage;
 use App\Models\FaasConfig;
 use App\Models\KnativeRegion;
 use App\Models\Project;
@@ -9,6 +10,7 @@ use App\Models\Runtime;
 use App\Models\XaasConfig;
 use App\Services\ProjectService;
 use App\Services\Runtimes\BuiltinCatalog;
+use App\Services\Runtimes\RuntimeLifecycle;
 use App\Services\Runtimes\RuntimeRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -221,6 +223,33 @@ class BuiltinRuntimesTest extends TestCase
         $this->assertSame(1, preg_match($registry->require('dotnet')->handlerPattern('Process'), 'public static object Process(JsonNode? input)'));
         // interpreted: the code runs on the version image without a build
         $this->assertFalse($registry->require('ruby')->needsBuild(['main.rb' => 'def handler(e, c) = 1']));
+    }
+
+    /**
+     * PHP 8.2 reaches its end of life on 2026-12-31: the language bot of BRF-Tech/runr-runtimes
+     * deprecated it in its manifest (versionDiscovery.lifecycle) with that date as its sunset, which
+     * the built-in catalog carries onto the discovered version; 8.3 has no entry.
+     */
+    public function test_php_8_2_is_deprecated_until_its_end_of_life(): void
+    {
+        $php = app(RuntimeRegistry::class)->require('php');
+        $this->assertSame(['eol' => null, 'deprecated' => '2026-11-28', 'sunset' => '2026-12-31'], $php->versionLifecycle('8.2'));
+        $this->assertSame(['eol' => null, 'deprecated' => null, 'sunset' => null], $php->versionLifecycle('8.3'));
+
+        foreach (['8.2', '8.3'] as $version) {
+            ExecutorImage::updateOrCreate(['runtime' => 'php', 'version' => $version], [
+                'docker_image' => "ghcr.io/brf-tech/runr/exec-php:{$version}",
+                'is_default' => $version === '8.3',
+                'is_active' => true,
+            ]);
+        }
+        app(RuntimeLifecycle::class)->apply(Runtime::findOrFail('php'), $php);
+
+        $old = ExecutorImage::query()->where('runtime', 'php')->where('version', '8.2')->firstOrFail();
+        $this->assertSame(['2026-11-28', '2026-12-31'], [$old->deprecated_at?->toDateString(), $old->sunset_at?->toDateString()]);
+        $current = ExecutorImage::query()->where('runtime', 'php')->where('version', '8.3')->firstOrFail();
+        $this->assertNull($current->deprecated_at);
+        $this->assertNull($current->sunset_at);
     }
 
     public function test_executor_runtimes_limits_the_offered_built_ins(): void

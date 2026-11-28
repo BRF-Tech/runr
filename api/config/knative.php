@@ -190,8 +190,9 @@ return [
         $queueConsumerImage,
         BuildManifests::KANIKO_IMAGE,
         'ghcr.io/brf-tech/runr/reqs/redis:7-alpine',
-        'ghcr.io/brf-tech/runr/reqs/alpine:3.20',
-        'ghcr.io/brf-tech/runr/reqs/alpine:3.21',
+        // the copy-src init container of a build Job, the Alpine of the sandbox, Kata and
+        // WebAssembly installers too
+        BuildManifests::INIT_IMAGE,
         'ghcr.io/brf-tech/runr/reqs/busybox:latest',
         'ghcr.io/brf-tech/runr/reqs/curl:latest',
         'ghcr.io/brf-tech/runr/reqs/composer:latest',

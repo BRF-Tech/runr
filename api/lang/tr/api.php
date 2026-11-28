@@ -372,6 +372,7 @@ return [
         'wake_ended' => 'Uyandırma işlemi beklenmedik şekilde sonlandı.',
         'pod_not_found' => 'Pod bulunamadı.',
         'start_failed' => 'Shell başlatılamadı.',
+        'no_shell' => "Bu fonksiyonun imajında shell (/bin/sh) yok, bu yüzden içinde hata ayıklama shell'i çalıştırılamaz. .NET fonksiyonları Microsoft'un chiseled runtime-deps imajında çalışır ve onda shell yoktur.",
         'idle_closed' => '[Oturum hareketsizlik nedeniyle kapatıldı]',
         'log_missing_token' => 'Token eksik.',
         'log_session_expired' => 'Oturum bulunamadı veya süresi dolmuş.',

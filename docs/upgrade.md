@@ -87,6 +87,58 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.10 → 0.7.11
+
+0.7.11 moves RunR's helper images and Go functions to Alpine 3.24, deprecates PHP 8.2 in the bundled
+runtime catalog with its end of life, and makes a deployment the cluster refuses say why. There is no
+database migration, the images keep their names, and nothing has to be set ([Procedure](#procedure)).
+The region Job moves the region agent and the event gateway to 0.7.11 ([Order of
+operations](#order-of-operations)); a region that pulls through a mirror of its own needs
+`agent:0.7.11`, `queue-consumer:0.7.11` and `ghcr.io/brf-tech/runr/reqs/alpine:3.24` there before the
+upgrade.
+
+- **Helper images on Alpine 3.24**, not 3.20 and 3.21, both past their end of life (2026-04-01,
+  2026-11-01): the copy-src init container of a build Job, the sandbox, Kata (devmapper, KVM probe,
+  drop-ins) and WebAssembly installers, the registry prewarm, the console's starter manifest for a
+  new runtime and the images a region pre-pulls (`knative.prepull_images`) name
+  `ghcr.io/brf-tech/runr/reqs/alpine:3.24`; Go functions run on it too (the built-in catalog's
+  `runImage`). What RunR creates or applies from this release on takes 3.24. A workload a region
+  runs already keeps its image until RunR applies it again: the installers on the nodes are not
+  re-run for the new tag, and the reqs mirror keeps 3.20 and 3.21 for them.
+- **PHP 8.2 is deprecated in the built-in catalog**, its sunset its end of life (2026-12-31), as
+  the published runtime catalog already has it: PHP 8.2 projects show the badge and get the
+  reminders, and after 2026-12-31 the version leaves the picker and its projects can no longer be
+  saved or deployed ([Lifecycle](runtimes.md#lifecycle)). Running deployments are never touched.
+- **A WebAssembly install is ready only once Knative accepts a Wasm function's pod spec.** The
+  install turns on Knative's `runtimeClassName` and `nodeSelector` features and now waits (up to
+  2 minutes) until a dry-run Knative Service with the shim's RuntimeClass and node label is
+  accepted before it reports the region ready, so a function deployed right after an install no
+  longer fails with "Failed to apply Service"; a refusal that lasts is a warning in the install
+  log ([Install WebAssembly support](wasm.md#install-webassembly-support)). A region's install that
+  the region Job runs again waits the same way.
+- **A deployment the cluster refuses says why**: its message carries the cluster's answer (a
+  webhook's refusal, a validation error) after "Failed to apply Service: <name>".
+- **The debug shell on a function whose image has no shell** (a .NET function on Microsoft's
+  chiseled runtime-deps image) ends at once with a message that says so, instead of the container
+  runtime's raw error and, seconds later, "[Process exited]".
+- **The dependency test bot** reads the image index a job pushed for both platforms (it stopped
+  0.7.10 before its GitHub release, which was then made by hand with the bot's notes), and
+  a daily check reports a base image series RunR names near or past its end of life
+  ([development.md](development.md#dependency-test-bot)).
+
+From 0.7.9 or 0.7.8, upgrade straight to 0.7.11: 0.7.10 built the region images on Alpine 3.24 and
+moved the Spin shim to v0.27.2-runr.3 and the supply-chain image to 1.1.4 ([0.7.9 →
+0.7.10](#079--0710)), so a region with WebAssembly support coming from 0.7.9 or earlier has its
+WebAssembly install run once by the region Job (the shim binaries are replaced in place, one node
+at a time; running WebAssembly pods keep the shim they started with); 0.7.9 changed nothing an
+installation runs ([0.7.8 → 0.7.9](#078--079)).
+
+### Back to 0.7.10
+
+A `helm rollback` (`helm history runr -n runr` lists the revisions); nothing runs on the database,
+and the region Job of the rollback moves the region agent and the event gateway back to 0.7.10.
+What 0.7.11 installed on Alpine 3.24 stays on it. **Never uninstall** to go back.
+
 ## 0.7.9 → 0.7.10
 
 0.7.10 is a dependency release of 0.7.9, made by the dependency test bot: it moves one dependency of

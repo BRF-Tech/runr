@@ -87,7 +87,7 @@ class RuntimeBuildManifestTest extends TestCase
         $dockerfile = $this->dockerfile();
         $data = $this->created('configmaps')['data'];
 
-        $this->assertSame([self::ZOT.'/ghcr.io/brf-tech/runr/exec-go:1.26', self::ZOT.'/ghcr.io/brf-tech/runr/reqs/alpine:3.20'], $this->fromLines());
+        $this->assertSame([self::ZOT.'/ghcr.io/brf-tech/runr/exec-go:1.26', self::ZOT.'/ghcr.io/brf-tech/runr/reqs/alpine:3.24'], $this->fromLines());
         $this->assertStringContainsString('go mod init runr-function && go mod tidy && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /build/out/handler .', $dockerfile);
         $this->assertStringContainsString('ENV RUNR_MODE=http', $dockerfile);
         $this->assertStringEndsWith('ENTRYPOINT ["/app/handler"]', $dockerfile);

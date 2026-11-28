@@ -277,32 +277,38 @@ trait E2eTestShellTrait
 
     private function findShellCandidate(array $tests): ?array
     {
-        $key = $this->shellCandidateKey($tests);
+        $key = self::shellCandidateKey($tests);
 
         return $key === null ? null : $tests[$key];
     }
 
     /**
-     * The key of the first ready HTTP function whose project is still there (a wave's projects
-     * are deleted once it is verified, E2eTestWavesTrait), null without one.
+     * The key of a ready HTTP function whose project is still there (a wave's projects are
+     * deleted once it is verified, E2eTestWavesTrait): Python's, else the first one; null without
+     * one. Python's image has a shell, a runtime's need not: exec-dotnet runs its functions on
+     * Microsoft's chiseled runtime-deps image, which has none, and sorts before Python (the
+     * language bot of BRF-Tech/runr-runtimes runs this e2e with a candidate next to Python).
      */
-    private function shellCandidateKey(array $tests): int|string|null
+    public static function shellCandidateKey(array $tests): int|string|null
     {
+        $first = null;
         foreach ($tests as $key => $t) {
-            if ($t['steps']['ready'] !== true) {
+            if (($t['steps']['ready'] ?? null) !== true) {
                 continue;
             }
             if (($t['config']['trigger_type'] ?? '') !== 'http') {
                 continue;
             }
-            if (! $t['projectId'] || ! empty($t['released'])) {
+            if (empty($t['projectId']) || ! empty($t['released'])) {
                 continue;
             }
-
-            return $key;
+            if (($t['config']['runtime'] ?? '') === 'python') {
+                return $key;
+            }
+            $first ??= $key;
         }
 
-        return null;
+        return $first;
     }
 
     private function getActiveDeploymentId(string $projectId): ?string

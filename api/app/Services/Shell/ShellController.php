@@ -75,6 +75,7 @@ class ShellController
             'lastActivity' => time(),
             'openedAt' => null,   // audit: shell.session.open … shell.session.close
             'closeReason' => null,
+            'typed' => false,     // input reached the shell: its output is the shell's own
         ];
 
         $connection->onClose(fn () => $this->cleanupAll($ctx, $loop));
@@ -189,10 +190,18 @@ class ShellController
         $ctx->openedAt = time();
         $this->audit($ctx, 'shell.session.open', ['pod' => $pod, 'container' => $container]);
 
-        // PTY → WebSocket
-        $ctx->pty->onOutput(function (string $data) use ($conn, $ctx) {
+        // PTY → WebSocket. An image without /bin/sh (exec-dotnet's chiseled run image) makes the
+        // runtime's exec fail at once: the session ends with an error that says so, not only the
+        // runtime's raw exec error and, up to 15 seconds later, "[Process exited]"
+        $ctx->pty->onOutput(function (string $data) use ($conn, $ctx, $loop) {
             $ctx->lastActivity = time();
             $conn->send(json_encode(['output' => base64_encode($data)]));
+            if (! $ctx->typed && ShellPtyProcess::isMissingShell($data)) {
+                $ctx->closeReason ??= 'no_shell';
+                $conn->send(json_encode(['error' => __('api.shell.no_shell')]));
+                $this->cleanupPty($ctx, $loop);
+                WebSocketClose::graceful($conn);
+            }
         });
 
         // Keep-alive: prevent Knative scale-to-zero while shell is active — a request to the
@@ -257,6 +266,8 @@ class ShellController
 
         if (isset($msg['input'])) {
             $ctx->lastActivity = time();
+            // from the first keystroke on, the output is the shell's, never the exec's error
+            $ctx->typed = true;
             $ctx->pty->write(base64_decode($msg['input']));
         } elseif (isset($msg['resize'])) {
             $ctx->lastActivity = time();

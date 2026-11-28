@@ -271,7 +271,8 @@ for wf in "$wfdir"/*.yml; do
   grep -qE 'issues: write' "$wf" && fail "$(basename "$wf") can write issues"
 done
 has "$(cat "$up")" 'bash ci/check-package-releases.sh' "upstream-releases.yml does not check the package releases"
-for s in check-knative-releases.sh check-helm-releases.sh check-package-releases.sh; do
+has "$(cat "$up")" 'bash ci/check-base-images.sh' "upstream-releases.yml does not check the base images RunR names (their end of life, a newer series)"
+for s in check-knative-releases.sh check-helm-releases.sh check-package-releases.sh check-base-images.sh; do
   grep -qF 'RELEASES_REPORT_DIR' "$root/ci/$s" || fail "ci/${s} writes no report for the workflow"
   grep -qE '^[^#]*git (push|commit)' "$root/ci/$s" && fail "ci/${s} commits or pushes"
 done

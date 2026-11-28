@@ -361,7 +361,7 @@ SH;
             'metadata' => ['name' => 'e2e-git-sample', 'namespace' => $ns, 'labels' => $labels],
             'spec' => [
                 'containers' => [[
-                    'name' => 'git', 'image' => 'ghcr.io/brf-tech/runr/reqs/alpine:3.21',
+                    'name' => 'git', 'image' => 'ghcr.io/brf-tech/runr/reqs/alpine:3.24',
                     'command' => ['sh', '-c', $script],
                     'ports' => [['containerPort' => 9418]],
                     'readinessProbe' => ['tcpSocket' => ['port' => 9418], 'periodSeconds' => 2],

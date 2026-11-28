@@ -179,7 +179,7 @@ trait KataManifestTrait
                         ]],
                         'containers' => [[
                             'name' => 'dropins',
-                            'image' => 'ghcr.io/brf-tech/runr/reqs/alpine:3.21',
+                            'image' => 'ghcr.io/brf-tech/runr/reqs/alpine:3.24',
                             'command' => ['sh', '-c', $this->kataDropInsScript($configMapData)],
                             'env' => [
                                 ['name' => 'NODE_NAME', 'valueFrom' => ['fieldRef' => ['fieldPath' => 'spec.nodeName']]],

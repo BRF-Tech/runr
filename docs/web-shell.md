@@ -2,6 +2,8 @@
 
 Browser terminal access to the pods of an active deployment.
 
+The shell is the image's `/bin/sh`: a function whose image has none (a .NET function runs on Microsoft's chiseled runtime-deps image) gets the error "This function's image has no shell" (`api.shell.no_shell`) and the session ends, instead of only the runtime's raw exec error and, up to 15 seconds later, "[Process exited]".
+
 ## Overall flow
 
 ```

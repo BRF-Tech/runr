@@ -82,7 +82,7 @@ trait DemoProjectsTrait
                 'name' => 'demo-caas-schedule',
                 'service_type' => 'caas',
                 'description' => 'Container job that runs every night at midnight and writes a line to its log.',
-                'config' => ['image' => 'ghcr.io/brf-tech/runr/reqs/alpine:3.21', 'command' => ['echo', 'hello'], 'trigger_type' => 'schedule', 'schedule' => '0 0 * * *', 'cpu' => '250m', 'memory_mb' => 256, 'timeout_seconds' => 60],
+                'config' => ['image' => 'ghcr.io/brf-tech/runr/reqs/alpine:3.24', 'command' => ['echo', 'hello'], 'trigger_type' => 'schedule', 'schedule' => '0 0 * * *', 'cpu' => '250m', 'memory_mb' => 256, 'timeout_seconds' => 60],
                 'story' => 'steady',
             ],
             [

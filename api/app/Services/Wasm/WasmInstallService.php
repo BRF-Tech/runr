@@ -5,6 +5,7 @@ namespace App\Services\Wasm;
 use App\Events\PlatformEvent;
 use App\Exceptions\SandboxInUseException;
 use App\Models\KnativeRegion;
+use App\Services\Ai\Models\ModelServiceDeployer;
 use App\Services\Concerns\KnativeClusterTrait;
 use App\Services\Helpers\ContainerRuntimeHelper;
 use App\Services\KubernetesClient;
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\Log;
  *  4. every node the installer finished on gets runr.dev/wasm=true and runr.dev/wasm-<shim>=true —
  *     what the RuntimeClasses select, so pods never land on a node without the shim;
  *  5. RuntimeClasses (wasmtime-spin-v2, wasmtime-v1) and the Knative features
- *     (WasmKnativeFeatures);
+ *     (WasmKnativeFeatures), then a wait until Knative's webhook accepts a Wasm pod spec;
  *  6. nodes taken out of the selection are cleaned (wasm-cleanup DaemonSet).
  * A failed first install takes back what it did on the nodes; a failed change of a working
  * install leaves the nodes as they are and reports the error.
@@ -48,6 +49,14 @@ class WasmInstallService
     public int $cleanupWaitSeconds = 600;
 
     public int $pollSeconds = 5;
+
+    /**
+     * How long an install waits for Knative's webhook to accept a Wasm function's pod spec once
+     * the features are on (awaitKnativeFeatures), and how often it asks (tests shorten them).
+     */
+    public int $knativeFeatureSeconds = 120;
+
+    public int $knativeFeaturePollSeconds = 2;
 
     /**
      * @param  list<string>  $shimIds
@@ -179,6 +188,7 @@ class WasmInstallService
             $log($changed
                 ? 'Knative features enabled: '.implode(', ', array_keys($changed))
                 : 'Knative features already enabled: '.implode(', ', array_keys(WasmKnativeFeatures::FEATURES)));
+            $log($this->awaitKnativeFeatures($k8s, WasmKnativeFeatures::servingNamespace($region), $shims[0]));
 
             // 6. nodes taken out of the selection
             if ($dropped) {
@@ -369,6 +379,51 @@ class WasmInstallService
             'installs' => $installs,
             'namespace' => $live !== $wanted && RegistryMove::text($live) === $wanted,
         ];
+    }
+
+    /**
+     * Waits until Knative's webhook accepts a Wasm function's pod spec (the shim's runtimeClassName
+     * and nodeSelector) and returns the line for the install log. The features WasmKnativeFeatures
+     * enabled reach the webhook a while later (the operator writes config-features, the webhook's
+     * informer reads it); until then it refuses such a Service ("must not set the field(s):
+     * spec.template.spec.runtimeClassName"), and Wasm functions deployed right after "ready" failed
+     * to deploy (the dependency bot's ci.sh test-wasm runs, three Wasm deploys "Failed to apply
+     * Service" within a minute of the install). A dry-run create, which stores nothing, says when
+     * it is accepted — the wait of the Kata / gVisor installs (SandboxInstallService). Another
+     * answer ends the wait at once; a refusal that lasts is a warning, not an error: the shims work.
+     */
+    private function awaitKnativeFeatures(KubernetesClient $k8s, string $servingNs, WasmShim $shim): string
+    {
+        $what = "runtimeClassName {$shim->runtimeClass}, nodeSelector {$shim->nodeLabel()}=true";
+        $probe = [
+            'apiVersion' => 'serving.knative.dev/v1',
+            'kind' => 'Service',
+            'metadata' => ['name' => 'runr-wasm-check'],
+            'spec' => ['template' => ['spec' => [
+                'runtimeClassName' => $shim->runtimeClass,
+                'nodeSelector' => [$shim->nodeLabel() => 'true'],
+                'containers' => [['image' => 'ghcr.io/brf-tech/runr/reqs/nginx:1.27-alpine']],
+            ]]],
+        ];
+
+        $started = time();
+        $error = null;
+        $settled = $this->waitFor(function () use ($k8s, $probe, $servingNs, &$error) {
+            $error = $k8s->dryRunCreate($probe, $servingNs);
+
+            // 409: a Service of that name exists, so admission let it through
+            return $error === null || str_starts_with($error, 'HTTP 409') || ! ModelServiceDeployer::refusedForAFeature($error);
+        }, $this->knativeFeatureSeconds, $this->knativeFeaturePollSeconds);
+
+        if ($settled && ($error === null || str_starts_with($error, 'HTTP 409'))) {
+            return "Knative accepts the WebAssembly pod spec ({$what}) after ".(time() - $started).' s';
+        }
+        if ($settled) {
+            return "Knative's check of the WebAssembly pod spec left out: {$error}";
+        }
+
+        return "WARNING: Knative still refuses the WebAssembly pod spec ({$what}) after {$this->knativeFeatureSeconds} s"
+            .($error !== null ? " ({$error})" : '').': WebAssembly functions deploy once Knative Serving reads config-features';
     }
 
     /**

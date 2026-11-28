@@ -51,7 +51,7 @@ class BuildBaseImagesTest extends TestCase
     {
         $this->submit($this->buildVersion('go', null, 'internal', ['main.go' => 'package main']));
 
-        $this->assertSame([self::ZOT.'/ghcr.io/brf-tech/runr/exec-go:1.26', self::ZOT.'/ghcr.io/brf-tech/runr/reqs/alpine:3.20'], $this->fromLines());
+        $this->assertSame([self::ZOT.'/ghcr.io/brf-tech/runr/exec-go:1.26', self::ZOT.'/ghcr.io/brf-tech/runr/reqs/alpine:3.24'], $this->fromLines());
     }
 
     public function test_zot_without_the_ghcr_upstream_keeps_ghcr_references(): void
@@ -66,7 +66,7 @@ class BuildBaseImagesTest extends TestCase
 
         $this->zotConfig = null;
         $this->submit($this->buildVersion('go', null, 'internal', ['main.go' => 'package main']));
-        $this->assertSame(['ghcr.io/brf-tech/runr/exec-go:1.26', 'ghcr.io/brf-tech/runr/reqs/alpine:3.20'], $this->fromLines());
+        $this->assertSame(['ghcr.io/brf-tech/runr/exec-go:1.26', 'ghcr.io/brf-tech/runr/reqs/alpine:3.24'], $this->fromLines());
     }
 
     public function test_external_registry_keeps_ghcr_references_and_never_reads_zot(): void
@@ -107,6 +107,9 @@ class BuildBaseImagesTest extends TestCase
     {
         $this->assertMatchesRegularExpression('~^ghcr\.io/osscontainertools/kaniko:v\d+\.\d+\.\d+$~', BuildManifests::KANIKO_IMAGE);
         $this->assertContains(BuildManifests::KANIKO_IMAGE, config('knative.prepull_images'));
+        // the copy-src init container: a supported Alpine (3.20 ended 2026-04-01), pre-pulled too
+        $this->assertSame('ghcr.io/brf-tech/runr/reqs/alpine:3.24', BuildManifests::INIT_IMAGE);
+        $this->assertContains(BuildManifests::INIT_IMAGE, config('knative.prepull_images'));
 
         $this->submit($this->buildVersion('python', null));
         $this->assertSame(BuildManifests::KANIKO_IMAGE, $this->created('jobs')['spec']['template']['spec']['containers'][0]['image']);

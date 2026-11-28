@@ -81,6 +81,16 @@ class ShellPtyProcess
         return $args;
     }
 
+    /**
+     * Whether kubectl's output says the container has no /bin/sh to run: the container runtime's
+     * exec error (runc: `exec: "/bin/sh": stat /bin/sh: no such file or directory`; an image
+     * without it: `executable file not found`), as exec-dotnet's chiseled run image gives it.
+     */
+    public static function isMissingShell(string $output): bool
+    {
+        return preg_match('~exec(?:ute)?[^\n]*/bin/sh[^\n]*(?:no such file or directory|not found)|executable file not found[^\n]*/bin/sh|/bin/sh[^\n]*executable file not found~i', $output) === 1;
+    }
+
     public function onOutput(callable $callback): void
     {
         $this->loop->addReadStream($this->pipes[1], function ($stream) use ($callback) {

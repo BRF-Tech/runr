@@ -822,6 +822,11 @@ index ghcr.io/brf-tech/runr/agent:1.2.4 "$d3" "$d4"
 index ghcr.io/brf-tech/runr/gateway-auth:1.0.0 "$d3" "$d4"
 printf 'ghcr.io/brf-tech/runr/api@%s ghcr.io/brf-tech/runr/api:1.2.4 ghcr.io/brf-tech/runr/api:latest\nghcr.io/brf-tech/runr/ui@%s ghcr.io/brf-tech/runr/ui:1.2.4-mt\n' "$d1" "$d1" > "$stub/digests-amd64/app-amd64.txt"
 printf 'ghcr.io/brf-tech/runr/agent@%s ghcr.io/brf-tech/runr/agent:1.2.4\n' "$d3" > "$stub/digests-amd64/region-amd64.txt"
+# the Spin shim's job builds both platforms and pushes an image index (d5): the tag serves its entries
+d5="sha256:$(printf '%064d' 5)"
+index ghcr.io/brf-tech/runr/containerd-shim-spin:v0.1.0-runr.1 "$d3" "$d4"
+index "ghcr.io/brf-tech/runr/containerd-shim-spin@$d5" "$d3" "$d4"
+printf 'ghcr.io/brf-tech/runr/containerd-shim-spin@%s ghcr.io/brf-tech/runr/containerd-shim-spin:v0.1.0-runr.1\n' "$d5" > "$stub/digests-amd64/shim-amd64.txt"
 printf 'ghcr.io/brf-tech/runr/api@%s ghcr.io/brf-tech/runr/api:1.2.4 ghcr.io/brf-tech/runr/api:latest\n' "$d2" > "$stub/digests-arm64/app-arm64.txt"
 printf 'ghcr.io/brf-tech/runr/agent@%s ghcr.io/brf-tech/runr/agent:1.2.4\n' "$d4" > "$stub/digests-arm64/region-arm64.txt"
 if [ "$signing" = 0 ]; then
@@ -829,9 +834,16 @@ if [ "$signing" = 0 ]; then
   git -C "$public" update-ref refs/tags/v1.2.4 "$pub_base"
 fi
 cp -r "$st" "$tmp/imgfail"
+cp -r "$st" "$tmp/idxfail"
 bash "$root/ci/deps-release.sh" images "$st" > "$tmp/images.log" 2>&1 || fail "images: $(cat "$tmp/images.log")"
 [ ! -e "$st/failed" ] || fail "images: $(cat "$st/failed")"
-grep -q '^images v1.2.4 https://example.test/runs/77 7$' "$st/steps" || fail "images steps: $(cat "$st/steps"; cat "$st/images.txt")"
+grep -q '^images v1.2.4 https://example.test/runs/77 8$' "$st/steps" || fail "images steps: $(cat "$st/steps"; cat "$st/images.txt")"
+grep -qF "containerd-shim-spin:v0.1.0-runr.1 linux/amd64 $d3 (of the index $d5 the run pushed)" "$st/images.txt" || fail "the shim's index: $(cat "$st/images.txt")"
+# an index the run pushed whose entries the tag does not serve
+index "ghcr.io/brf-tech/runr/containerd-shim-spin@$d5" "$d1" "$d2"
+bash "$root/ci/deps-release.sh" images "$tmp/idxfail" > /dev/null 2>&1
+grep -qF 'containerd-shim-spin:v0.1.0-runr.1 linux/amd64' "$tmp/idxfail/failed" 2>/dev/null || fail "an index with other entries passed: $(cat "$tmp/idxfail/failed" 2>/dev/null)"
+index "ghcr.io/brf-tech/runr/containerd-shim-spin@$d5" "$d3" "$d4"
 # a tag that names another digest than the run pushed
 index ghcr.io/brf-tech/runr/agent:1.2.4 "$d3" "$d1"
 bash "$root/ci/deps-release.sh" images "$tmp/imgfail" > /dev/null 2>&1
@@ -845,7 +857,7 @@ grep -qF 'ended failure: no GitHub release' "$tmp/runfail/failed" 2>/dev/null &&
 echo success > "$stub/run-conclusion"
 bash "$root/ci/deps-release.sh" github "$tmp/runfail" > /dev/null 2>&1
 [ ! -e "$stub/release-v1.2.4" ] || fail "a GitHub release after a failed run"
-echo "ok - the images: release-images.yml's run on the tag must succeed, every tag it pushed names its digests anonymously, every image of the release pulls for both platforms"
+echo "ok - the images: release-images.yml's run on the tag must succeed, every tag it pushed names its digests anonymously (or the entries of the image index a job pushed for both platforms), every image of the release pulls for both platforms"
 
 bash "$root/ci/deps-release.sh" github "$st" > "$tmp/github.log" 2>&1 || fail "github: $(cat "$tmp/github.log")"
 [ -e "$stub/release-v1.2.4" ] && [ -e "$stub/dispatched" ] || fail "github: no release or no dispatch"

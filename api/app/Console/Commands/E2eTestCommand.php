@@ -400,8 +400,9 @@ class E2eTestCommand extends Command
         }
 
         // Build the test matrix and run it in waves the region runs at once, each wave's projects
-        // deleted once it is verified (E2eTestWavesTrait). The first ready HTTP function stays
-        // for the shell tests and goes after them.
+        // deleted once it is verified (E2eTestWavesTrait). A ready HTTP function (Python's, which
+        // has a shell, else the first: shellCandidateKey) stays for the shell tests and goes after
+        // them.
         $tests = $this->buildTestMatrix($images, $regionId);
         $shellKey = null;
         $this->runTestsInWaves(
@@ -409,7 +410,7 @@ class E2eTestCommand extends Command
             $regionId,
             fn (array &$wave) => $this->runPhaseVerify($wave),
             function (array $wave) use (&$shellKey): array {
-                $shellKey ??= $this->shellCandidateKey($wave);
+                $shellKey ??= self::shellCandidateKey($wave);
 
                 return $shellKey !== null && isset($wave[$shellKey]) ? [$shellKey] : [];
             },

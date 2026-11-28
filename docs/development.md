@@ -961,7 +961,15 @@ filex's dependency bot (bot name `runr-deps` here):
   `<id>` is the package group (`npm-vue`, `pins-ci`, …), a release outside a constraint
   (`npm-vue--vite`), the chart (`zot`) or `knative`: one row per group, a newer finding of it
   replaces the row. A major a hold keeps is a row of its own,
-  `<group>/<package>` (`npm-vue/cronstrue`).
+  `<group>/<package>` (`npm-vue/cronstrue`). A base image series RunR names from the reqs mirror
+  (`ci/check-base-images.sh`, daily: alpine, node, python, golang and debian by its codename, in
+  every tracked file but the tests) is a row of kind `base`: `base-<name>-<series>` with Version
+  `end of life <date>` once the series is past its end of life or within 60 days of it
+  (endoflife.date; the body names every place), `base-<name>` with the series when upstream has a
+  newer released one (Docker Hub's tags). They are report only: the test bot never moves a base
+  image (`ci/deps-plan.sh` tests groups, charts and Knative), a person moves the references once
+  BRF-Tech/runr-runtimes mirrors the series, and the row is `closed` once the check, which read
+  every upstream, no longer reports it.
 - **Version**: a group's updates (`` `axios` 1.21.0 → 1.21.1 ``, the first eight and "and N
   more"), a chart's or Knative's version, a held major's `pinned → newest`.
 - **State**, exactly one of: `new` (found, not tested yet); `testing` (a run tests it, Item the

@@ -39,6 +39,9 @@ trait FakesWasmCluster
     /** @var array<string, string> DaemonSet name → node script error of its pods */
     protected array $failingDaemonSets = [];
 
+    /** Dry-run Knative Services the webhook refuses (features not read yet) before it accepts one; -1 = every one */
+    protected int $knativeRefusals = 0;
+
     /** @var list<string> "METHOD path" of every API call */
     protected array $calls = [];
 
@@ -84,6 +87,8 @@ trait FakesWasmCluster
         $service->installWaitSeconds = 3;
         $service->cleanupWaitSeconds = 3;
         $service->pollSeconds = 0;
+        $service->knativeFeatureSeconds = 3;
+        $service->knativeFeaturePollSeconds = 0;
 
         return $service;
     }
@@ -213,6 +218,18 @@ trait FakesWasmCluster
             }
 
             return Http::response(['data' => $this->configFeatures]);
+        }
+        // Knative's webhook on a dry-run Knative Service (the install's wait for the features)
+        if ($path === '/apis/serving.knative.dev/v1/namespaces/knative-serving/services' && $method === 'POST' && ($query['dryRun'] ?? null) === 'All') {
+            if ($this->knativeRefusals !== 0) {
+                $this->knativeRefusals--;
+
+                return Http::response(['kind' => 'Status', 'status' => 'Failure', 'code' => 400, 'message' => 'admission webhook '
+                    .'"validation.webhook.serving.knative.dev" denied the request: validation failed: must not set the field(s): '
+                    .'spec.template.spec.nodeSelector, spec.template.spec.runtimeClassName'], 400);
+            }
+
+            return Http::response(['kind' => 'Service', 'metadata' => ['name' => 'runr-wasm-check']], 201);
         }
 
         return $method === 'GET'

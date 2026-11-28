@@ -111,6 +111,47 @@ class WasmInstallTest extends TestCase
         $this->assertStringContainsString('Knative features already enabled', $region->refresh()->sandbox_wasm_status_message);
     }
 
+    public function test_the_install_is_ready_once_knative_accepts_the_wasm_pod_spec(): void
+    {
+        // the webhook has not read the features yet: the first two dry runs are refused
+        $this->knativeRefusals = 2;
+        $region = $this->wasmRegion();
+
+        $this->wasmService()->install($region, ['spin']);
+
+        $region->refresh();
+        $this->assertSame('ready', $region->sandbox_wasm_status);
+        $this->assertSame(0, $this->knativeRefusals, 'asked until the webhook accepted');
+        $this->assertMatchesRegularExpression(
+            '/Knative accepts the WebAssembly pod spec \(runtimeClassName wasmtime-spin-v2, nodeSelector runr\.dev\/wasm-spin=true\) after \d+ s/',
+            $region->sandbox_wasm_status_message,
+        );
+
+        // a dry run (stores nothing) with the shim's RuntimeClass and node label, after the features
+        $probe = $this->lastBody('POST', '/apis/serving.knative.dev/v1/namespaces/knative-serving/services');
+        $this->assertSame('wasmtime-spin-v2', $probe['spec']['template']['spec']['runtimeClassName']);
+        $this->assertSame(['runr.dev/wasm-spin' => 'true'], $probe['spec']['template']['spec']['nodeSelector']);
+        $features = array_search('PATCH /apis/operator.knative.dev/v1beta1/namespaces/knative-serving/knativeservings/knative-serving', $this->calls, true);
+        $asked = array_search('POST /apis/serving.knative.dev/v1/namespaces/knative-serving/services', $this->calls, true);
+        $this->assertNotFalse($features);
+        $this->assertGreaterThan($features, $asked);
+    }
+
+    public function test_a_lasting_refusal_of_the_wasm_pod_spec_is_a_warning_not_an_error(): void
+    {
+        $this->knativeRefusals = -1;
+        $region = $this->wasmRegion();
+        $service = $this->wasmService();
+        $service->knativeFeatureSeconds = 1;
+
+        $service->install($region, ['spin']);
+
+        $region->refresh();
+        $this->assertSame('ready', $region->sandbox_wasm_status);
+        $this->assertStringContainsString('WARNING: Knative still refuses the WebAssembly pod spec', $region->sandbox_wasm_status_message);
+        $this->assertStringContainsString('must not set the field(s)', $region->sandbox_wasm_status_message);
+    }
+
     public function test_a_failed_first_install_rolls_the_nodes_back(): void
     {
         $this->failingDaemonSets['wasm-installer'] = 'download of https://example.com/shim.tar.gz failed';

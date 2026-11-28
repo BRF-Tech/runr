@@ -372,6 +372,7 @@ return [
         'wake_ended' => 'Wake process ended unexpectedly.',
         'pod_not_found' => 'Pod not found.',
         'start_failed' => 'Failed to start shell.',
+        'no_shell' => "This function's image has no shell (/bin/sh), so a debug shell cannot run in it. .NET functions run on Microsoft's chiseled runtime-deps image, which has none.",
         'idle_closed' => '[Session closed due to inactivity]',
         'log_missing_token' => 'Missing token.',
         'log_session_expired' => 'Session not found or expired.',

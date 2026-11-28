@@ -153,7 +153,7 @@
             "build": {
                 "image": "{image}",
                 "command": "mkdir -p /build/src && cp /build/code/*.go /build/src/ && cd /build/src && go mod init runr-function && go mod tidy && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags=\"-s -w\" -o /build/out/handler .",
-                "runImage": "ghcr.io/brf-tech/runr/reqs/alpine:3.20",
+                "runImage": "ghcr.io/brf-tech/runr/reqs/alpine:3.24",
                 "source": false,
                 "files": {
                     "runr_wrapper_.go": {
@@ -194,7 +194,13 @@
             "versionDiscovery": {
                 "repository": "ghcr.io/brf-tech/runr/exec-php",
                 "image": "ghcr.io/brf-tech/runr/exec-php:{version}",
-                "eol": "php"
+                "eol": "php",
+                "lifecycle": {
+                    "8.2": {
+                        "deprecated": "2026-11-28",
+                        "sunset": "2026-12-31"
+                    }
+                }
             },
             "handler": {
                 "file": "main",

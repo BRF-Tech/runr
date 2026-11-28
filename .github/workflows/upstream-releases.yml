@@ -1,8 +1,10 @@
 # Upstream releases RunR follows, every day and by hand: a released Knative minor for the
 # KNATIVE_K8S_COMPAT table (ci/check-knative-releases.sh), versions of the Helm charts RunR
 # installs into a region that are newer than the ones its code pins (ci/check-helm-releases.sh),
-# and the newer versions of the packages RunR ships or builds with (ci/check-package-releases.sh:
-# Composer, npm, Go modules, GitHub Actions pins, Dockerfile base images; one finding per group).
+# the newer versions of the packages RunR ships or builds with (ci/check-package-releases.sh:
+# Composer, npm, Go modules, GitHub Actions pins, Dockerfile base images; one finding per group), and
+# the base images RunR names from the reqs mirror past or near their end of life or behind a newer
+# series (ci/check-base-images.sh: alpine, node, python, golang, debian; report-only rows).
 # Each finding is listed once, as a line of the week's digest issue "deps: week <ISO week>"
 # (ci/deps-digest.sh; docs/development.md → Dependency test bot → The weekly digest): a finding a
 # digest line or an issue already has, open or closed, is not listed again, and a quiet week opens
@@ -92,6 +94,13 @@ jobs:
           GOTOOLCHAIN: auto
           GOFLAGS: -mod=mod
         run: bash ci/check-package-releases.sh
+      # the base images RunR names from the reqs mirror (alpine, node, python, golang, debian):
+      # their end of life and a newer series upstream, report-only rows of the summary
+      - name: Base images
+        if: ${{ !cancelled() }}
+        env:
+          RELEASES_REPORT_DIR: ${{ runner.temp }}/releases
+        run: bash ci/check-base-images.sh
       # the week's summary and the few issues where a person has to do something (ci/deps-digest.sh
       # file): a finding no row and no issue had yet becomes a row (a security one is tested today:
       # the bot's own run, one release at a time), a release outside a constraint too; the findings
