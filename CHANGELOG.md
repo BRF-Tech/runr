@@ -8,6 +8,12 @@ did not change says so.
 
 ## [Unreleased]
 
+### Changed
+
+- **Dockerfile base images: ghcr.io/brf-tech/runr/reqs/node 26-slim** (a new major version:
+  ghcr.io/brf-tech/runr/reqs/node 24-slim → 26-slim, outside `24-slim` before; now `26-slim` in
+  examples/mcp/node/Dockerfile). Nothing a release image ships changes: it lands on next.
+
 ## [0.7.10] - 2026-11-28
 
 ### Upgrade notes
