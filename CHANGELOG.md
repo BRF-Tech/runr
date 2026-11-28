@@ -13,6 +13,8 @@ did not change says so.
 - **Dockerfile base images: ghcr.io/brf-tech/runr/reqs/node 26-slim** (a new major version:
   ghcr.io/brf-tech/runr/reqs/node 24-slim → 26-slim, outside `24-slim` before; now `26-slim` in
   examples/mcp/node/Dockerfile). Nothing a release image ships changes: it lands on next.
+- **Sentry tunnel Go modules moved** (minor and patch updates, nothing a release image ships):
+  github.com/redis/go-redis/v9 v9.24.0 → v9.24.1.
 
 ## [0.7.10] - 2026-11-28
 
