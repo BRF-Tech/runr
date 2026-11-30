@@ -613,13 +613,9 @@ class RegionImages
             $pod = $k8s->listResources('v1', 'Pod', $namespace, $selector)['items'][0]['metadata']['name'] ?? null;
             if (is_string($pod) && $pod !== '') {
                 $logs = $k8s->getPodLogs($pod, $namespace, 'kaniko', 20) ?: $k8s->getPodLogs($pod, $namespace, 'build', 20);
-                if ($logs) {
-                    $lines = array_values(array_filter(explode("\n", trim((string) $logs))));
-                    $errors = array_filter($lines, fn ($l) => str_contains($l, 'error') || str_contains($l, 'fatal'));
-                    $message = implode("\n", array_slice($errors ?: $lines, -3));
-                    if ($message !== '') {
-                        return mb_substr((string) preg_replace('/\x1b\[[0-9;]*m/', '', $message), 0, 1000);
-                    }
+                $summary = $logs ? BuildManifests::failureSummary((string) $logs) : '';
+                if ($summary !== '') {
+                    return $summary;
                 }
             }
         } catch (\Throwable) {

@@ -87,6 +87,36 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.12 → 0.7.13
+
+0.7.13 makes a failed build name its cause. There is no database migration, the images keep their
+names, and nothing has to be set ([Procedure](#procedure)). The region Job moves the region agent
+and the event gateway to 0.7.13 ([Order of operations](#order-of-operations)); a region that pulls
+through a mirror of its own needs `agent:0.7.13` and `queue-consumer:0.7.13` there before the
+upgrade.
+
+- **A failed build names its cause.** A version's build error is the end of its build log, the
+  lines that name an error. Those were matched on "error" in lower case only: a Maven failure lost
+  its cause (`[ERROR] Caused by: … from/to central (…): HTTP Status: 429`) and kept Maven's footer
+  ("To see the full stack trace of the errors, re-run Maven with the -e switch."), which says
+  nothing. A line names an error in any case now (pip's `ERROR:` too), and Maven's footer is left
+  out. The build of an environment's region image reads its error the same way. A build that
+  failed before the upgrade keeps the error it was saved with.
+- **RunR's own e2e builds a case once more when a package registry on the internet failed its
+  build** (HTTP 403, 429 or 5xx, a connection that broke or never opened; never a private address),
+  a minute later ([How it works](development.md#how-it-works) in development.md). An installation
+  runs none of it.
+
+From 0.7.11 or earlier, upgrade straight to 0.7.13 and read [0.7.11 → 0.7.12](#0711--0712) first:
+0.7.12 is a security release for projects reached only through their gateway, and the region Job
+of the upgrade closes an own address an earlier release opened.
+
+### Back to 0.7.12
+
+A `helm rollback` (`helm history runr -n runr` lists the revisions); nothing runs on the database,
+and the region Job of the rollback moves the region agent and the event gateway back to 0.7.12.
+**Never uninstall** to go back.
+
 ## 0.7.11 → 0.7.12
 
 0.7.12 is a security release. On 0.6.0 to 0.7.11 a change of a project's network could open the own

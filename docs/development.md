@@ -1490,6 +1490,13 @@ stack running (Compose project `runr-upgrade`, API on `127.0.0.1:18060`).
   each wave (`Wave 2: tests 9–15, 2400m CPU / 1588 MB of 2510m CPU / … MB free`). With the 2860m
   a GitHub-hosted runner's worker leaves for projects, the main matrix comes to five waves, the
   sandbox cases to two and the runtime plugins to one
+- **A package registry that failed a build**: the cases' dependencies are public and pinned, so a
+  build whose error shows a registry on the internet refusing or failing a download (HTTP 403, 429
+  or 5xx, a connection that broke or never opened; a line naming a private or cluster address never
+  counts, `E2eTestRunnerTrait::upstreamRefusal()`) is saved and built once more a minute later; the
+  log says so (`↻ faas-java-25.0-http — a package registry failed the build (…): building once more
+  in 60 s`). Maven Central answers 429, and 403 to an address it blocked, when a hosted runner's
+  shared egress address is among its heaviest consumers. A second failure fails the case
 - **Cleanup**: `docker compose down` + Kind cluster deletion (unless `--no-cleanup`); with `KIND_LOCK`,
   the lock is released only once the cluster is gone (the delete is retried; a cluster that cannot be
   deleted keeps the lock and the run says how to remove both). A run stopped from outside cleans up

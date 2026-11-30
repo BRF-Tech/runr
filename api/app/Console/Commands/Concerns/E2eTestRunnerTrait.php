@@ -261,13 +261,31 @@ trait E2eTestRunnerTrait
         return $isFaas || $isCompiled;
     }
 
+    /**
+     * Waits for the build of the case's version. A build a package registry on the internet
+     * failed (upstreamRefusal()) is built once more, from a version saved again, a minute later.
+     */
     private function waitSingleBuild(array &$test): bool
     {
         // Compiled custom runtimes may first wait for their runtime image (BuildVersionJob)
         $deadline = time() + 900;
+        $builtAgain = false;
         while (time() < $deadline) {
             $v = Version::find($test['versionId']);
             if (! $v || $v->build_status === 'failed') {
+                $refusal = $v ? self::upstreamRefusal((string) $v->build_error) : null;
+                if ($refusal !== null && ! $builtAgain) {
+                    $builtAgain = true;
+                    $this->line("  <fg=yellow>↻</> {$test['name']} — a package registry failed the build ({$refusal}): building once more in 60 s");
+                    sleep(60);
+                    $versionId = $this->saveAndGetVersion($test['projectId'], $test['config'], []);
+                    if ($versionId) {
+                        $test['versionId'] = $versionId;
+                        $deadline = time() + 900;
+
+                        continue;
+                    }
+                }
                 $test['steps']['version'] = 'Build failed: '.($v->build_error ?? 'not found');
 
                 return false;
@@ -280,6 +298,29 @@ trait E2eTestRunnerTrait
         $test['steps']['version'] = 'Build timeout (900s)';
 
         return false;
+    }
+
+    /**
+     * The line of a failed build's error (BuildManifests::failureSummary()) that shows a package
+     * registry on the internet refusing or failing a download — HTTP 403, 429 or 5xx, a
+     * connection that broke or never opened — else null. The cases' dependencies are public and
+     * pinned, so such a failure is the registry's or the runner's network, not RunR's: Maven
+     * Central answers 429, and 403 to an address it blocked, when a shared egress address of a
+     * hosted CI runner is among its heaviest consumers (central.sonatype.org/faq/429-error).
+     * A line that names a private or loopback address or a cluster host (the region registry
+     * Kaniko pulls from and pushes to) never counts.
+     */
+    public static function upstreamRefusal(string $buildError): ?string
+    {
+        $refusal = '/(?:HTTP Status|status code): (?:403|429|5\d\d)\b|Too Many Requests|Service Unavailable|Bad Gateway|Gateway Time-?out|\bE(?:429|50[0234])\b|\b(?:ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b|Connect to \S+.* failed|Connection (?:reset|refused|timed out)|Read timed out|Temporary failure in name resolution|Max retries exceeded|i\/o timeout|\bNU1301\b/i';
+        $local = '/\b(?:10|127)(?:\.\d{1,3}){3}\b|\b192\.168(?:\.\d{1,3}){2}\b|\b172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}\b|\.svc\b|cluster\.local|localhost/i';
+        foreach (explode("\n", $buildError) as $line) {
+            if (preg_match($refusal, $line) === 1 && preg_match($local, $line) !== 1) {
+                return mb_substr(trim((string) preg_replace('/^\[ERROR\]\s*(?:Caused by:\s*)?/', '', trim($line))), 0, 300);
+            }
+        }
+
+        return null;
     }
 
     private function deploySingleTest(array &$test): bool

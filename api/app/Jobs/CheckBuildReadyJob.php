@@ -198,15 +198,9 @@ class CheckBuildReadyJob implements ShouldQueue
         if ($podName) {
             // kaniko, or the toolchain container of a WebAssembly build (WasmBuildService)
             $logs = $k8s->getPodLogs($podName, $namespace, 'kaniko', 20) ?: $k8s->getPodLogs($podName, $namespace, 'build', 20);
-            if ($logs) {
-                // Extract the last meaningful line (usually the error)
-                $lines = array_filter(explode("\n", trim($logs)));
-                $errorLines = array_filter($lines, fn ($l) => str_contains($l, 'error') || str_contains($l, 'WARN') || str_contains($l, 'fatal'));
-                $msg = implode("\n", array_slice($errorLines ?: $lines, -3));
-                if ($msg) {
-                    // Strip ANSI color codes
-                    return mb_substr(preg_replace('/\x1b\[[0-9;]*m/', '', $msg), 0, 1000);
-                }
+            $summary = $logs ? BuildManifests::failureSummary($logs) : '';
+            if ($summary !== '') {
+                return $summary;
             }
         }
 

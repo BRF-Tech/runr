@@ -48,6 +48,34 @@ class BuildManifests
         ];
     }
 
+    /**
+     * Lines of Maven's failure output after its cause that say nothing about it: how to re-run
+     * Maven and the help links.
+     */
+    private const MAVEN_FOOTER = '/^\[ERROR\](?:\s*$| -> \[Help \d+\]$| \[Help \d+\] https?:\/\/| To see the full stack trace of the errors| Re-run Maven using the -X switch| For more information about the errors and possible solutions| After correcting the problems, you can resume the build)/';
+
+    /**
+     * What the end of a failed build's log says went wrong (a version's build_error): its last
+     * three lines that name an error in any case (Maven's "[ERROR]", pip's "ERROR:", Kaniko's
+     * "error building image") or are a Kaniko WARN, else its last three lines, without ANSI
+     * colours and Maven's footer, at most 1000 characters. Matching "error" in lower case only
+     * dropped Maven's cause ("Caused by: … from/to central …: HTTP Status: 429") and kept its
+     * footer ("To see the full stack trace of the errors, …"), which says nothing.
+     */
+    public static function failureSummary(string $log): string
+    {
+        $lines = [];
+        foreach (explode("\n", (string) preg_replace('/\x1b\[[0-9;]*m/', '', $log)) as $line) {
+            $line = rtrim($line);
+            if (trim($line) !== '' && ! preg_match(self::MAVEN_FOOTER, $line)) {
+                $lines[] = $line;
+            }
+        }
+        $errors = array_filter($lines, fn (string $l) => preg_match('/error|fatal/i', $l) === 1 || str_contains($l, 'WARN'));
+
+        return mb_substr(implode("\n", array_slice($errors ?: $lines, -3)), 0, 1000);
+    }
+
     /** activeDeadlineSeconds of a function build Job (executor.build_deadline_seconds, ≥ 60). */
     public static function deadlineSeconds(): int
     {

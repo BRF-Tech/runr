@@ -8,6 +8,39 @@ did not change says so.
 
 ## [Unreleased]
 
+## [0.7.13] - 2026-11-30
+
+### Upgrade notes
+
+- **Upgrading from 0.7.12 needs no migration and no new value.** The API, Horizon, the scheduler
+  and Reverb restart once on the new image tag, and the region Job moves the region agent and the
+  event gateway (`agent`, `queue-consumer`) to 0.7.13 as in every release. A region that pulls
+  through a mirror of its own needs `agent:0.7.13` and `queue-consumer:0.7.13` there first ([0.7.12
+  → 0.7.13 in upgrade.md](docs/upgrade.md#0712--0713)). A build that failed before the upgrade
+  keeps the error it was saved with.
+- **From 0.7.11 or earlier, upgrade straight to 0.7.13** and read [0.7.11 →
+  0.7.12](docs/upgrade.md#0711--0712) first: 0.7.12 is a security release for projects reached only
+  through their gateway, and the region Job of the upgrade closes an own address an earlier
+  release opened.
+- **Back to 0.7.12 is a `helm rollback`**; nothing runs on the database.
+
+### Fixed
+
+- **A failed Java build says why.** A version's build error is the end of its build log, the lines
+  that name an error. Those were matched on "error" in lower case only: a Maven failure lost its
+  cause (`[ERROR] Caused by: … Could not transfer artifact … from/to central (…): HTTP Status: 429`)
+  and kept Maven's footer ("To see the full stack trace of the errors, re-run Maven with the -e
+  switch."), which says nothing. A line names an error in any case now (pip's `ERROR:` too), and
+  Maven's footer is left out. The build of an environment's region image reads its error the same
+  way.
+- **The e2e builds a case once more when a package registry on the internet failed its build.**
+  The main e2e's `faas-java-25.0-http` failed on a hosted CI runner while the same image and
+  `pom.xml` built everywhere else: Maven Central answers 429, and 403 to an address it blocked,
+  when a shared egress address is among its heaviest consumers. A build whose error shows a
+  registry on the internet refusing or failing a download (HTTP 403, 429 or 5xx, a connection
+  that broke or never opened; never a private address such as the region registry's) is saved and
+  built once more a minute later, with a `↻` line in the suite's log.
+
 ## [0.7.12] - 2026-11-30
 
 ### Upgrade notes
@@ -5510,7 +5543,8 @@ Initial tagged release.
 - API gateways with routes, in-app notifications and support tickets.
 - Helm chart with a single-tenant / multi-tenant edition, an install form (`values.schema.json`), generated secrets and a Traefik ingress; a Docker Compose setup for development.
 
-[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.12...main
+[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.13...main
+[0.7.13]: https://github.com/brf-tech/runr/releases/tag/v0.7.13
 [0.7.12]: https://github.com/brf-tech/runr/releases/tag/v0.7.12
 [0.7.11]: https://github.com/brf-tech/runr/releases/tag/v0.7.11
 [0.7.10]: https://github.com/brf-tech/runr/releases/tag/v0.7.10

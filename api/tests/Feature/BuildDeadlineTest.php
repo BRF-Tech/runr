@@ -189,4 +189,28 @@ class BuildDeadlineTest extends TestCase
         $this->assertSame('failed', $version->fresh()->build_status);
         Bus::assertNotDispatched(CheckBuildReadyJob::class);
     }
+
+    public function test_a_failed_maven_step_names_its_cause(): void
+    {
+        $this->mock(FunctionBuildService::class)->shouldNotReceive('submitBuild');
+        Bus::fake([CheckBuildReadyJob::class]);
+        $version = $this->failedBuild('BackoffLimitExceeded', implode("\n", [
+            '[ERROR] Failed to read artifact descriptor for redis.clients:jedis:jar:8.0.2',
+            "[ERROR] \tCaused by: The following artifacts could not be resolved: redis.clients:jedis:pom:8.0.2 (absent): Could not transfer artifact redis.clients:jedis:pom:8.0.2 from/to central (https://repo.maven.apache.org/maven2): HTTP Status: 429",
+            '[ERROR] -> [Help 1]',
+            '[ERROR] ',
+            '[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.',
+            '[ERROR] Re-run Maven using the -X switch to enable full debug logging.',
+            '[ERROR] ',
+            '[ERROR] For more information about the errors and possible solutions, please read the following articles:',
+            '[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/DependencyResolutionException',
+            'error building image: error building stage: failed to execute command: waiting for process to exit: exit status 1',
+        ]));
+
+        (new CheckBuildReadyJob($version, 12))->handle();
+
+        $error = (string) $version->fresh()->build_error;
+        $this->assertStringContainsString('from/to central (https://repo.maven.apache.org/maven2): HTTP Status: 429', $error);
+        $this->assertStringNotContainsString('full stack trace', $error);
+    }
 }
