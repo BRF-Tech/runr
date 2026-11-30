@@ -32,7 +32,7 @@ defineEmits(['toggle', 'clear', 'update:open'])
     </button>
     <div
       v-if="open"
-      class="absolute right-0 top-full mt-1 z-20 bg-gray-900 border border-gray-800 rounded-md py-1 shadow-xl min-w-[180px]"
+      class="absolute right-0 top-full mt-1 z-20 bg-gray-900 border border-gray-800 rounded-md py-1 shadow-xl min-w-[180px] max-sm:fixed max-sm:inset-x-4 max-sm:top-auto"
     >
       <label
         v-for="r in regions"

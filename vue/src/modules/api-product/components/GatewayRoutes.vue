@@ -78,10 +78,12 @@ async function addRoute() {
     if (newRoute.auth_mode !== 'public') payload.auth_mode = newRoute.auth_mode
     if (newRoute.auth_mode === 'jwt') payload.jwt = jwtOf(newRoute)
     if (newRoute.gateway_only) payload.gateway_only = true
-    await apiProductApi.addRoute(props.gateway.id, payload)
+    const { data: added } = await apiProductApi.addRoute(props.gateway.id, payload)
     const { data } = await apiProductApi.gateway(props.gateway.id)
     emit('updated', data.data)
-    toast.success(t('apiProduct.routes.added', { path: newRoute.path }))
+    // the region did not take "only through the gateway" yet: RunR tries again, the user knows
+    if (added?.warning) toast.error(added.warning, 6000)
+    else toast.success(t('apiProduct.routes.added', { path: newRoute.path }))
     Object.assign(newRoute, blankRoute())
     adding.value = false
   } catch (e) {
@@ -152,10 +154,11 @@ async function save(route) {
   const payload = { auth_mode: d.auth_mode, gateway_only: d.gateway_only }
   if (d.auth_mode === 'jwt') payload.jwt = jwtOf(d)
   try {
-    await apiProductApi.updateRoute(props.gateway.id, route.id, payload)
+    const { data: saved } = await apiProductApi.updateRoute(props.gateway.id, route.id, payload)
     const { data } = await apiProductApi.gateway(props.gateway.id)
     emit('updated', data.data)
-    toast.success(t('apiProduct.routes.saved', { path: route.path }))
+    if (saved?.warning) toast.error(saved.warning, 6000)
+    else toast.success(t('apiProduct.routes.saved', { path: route.path }))
   } catch (e) {
     errors.value = { [route.id]: e.response?.data?.errors ?? {} }
     toast.error(e.response?.data?.message ?? t('apiProduct.common.error'))

@@ -70,7 +70,7 @@ function isVersionSelected(key) {
     <!-- Panel -->
     <div
       v-if="open"
-      class="absolute right-0 top-full mt-1.5 z-20 bg-gray-950 border border-gray-800 rounded-lg shadow-2xl"
+      class="absolute right-0 top-full mt-1.5 z-20 bg-gray-950 border border-gray-800 rounded-lg shadow-2xl max-sm:fixed max-sm:inset-x-4 max-sm:top-auto"
       style="min-width: 320px"
     >
       <div class="grid grid-cols-2 gap-2 p-3">

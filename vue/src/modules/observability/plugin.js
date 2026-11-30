@@ -12,7 +12,10 @@ import tr from './locales/tr.js'
  */
 const lazy = (loader) => markRaw(defineAsyncComponent(loader))
 const CODE_TYPES = ['xaas', 'faas', 'caas']
-const isHttp = (project) => (project?.config?.trigger_type ?? 'http') === 'http'
+// A project with a public URL: the API's endpoint_url (one rule, App\Support\Projects\PublicEndpoint),
+// not the config's single trigger_type, which misses an HTTP trigger behind a queue trigger and
+// says nothing of access mode internal
+const hasPublicUrl = (project) => !!project?.endpoint_url
 
 export default function (registry) {
   registry.projectTabs.push(
@@ -38,11 +41,12 @@ export default function (registry) {
       order:     22,
     },
     {
-      // HTTP projects only: the test targets the project's own URL (docs/load-test.md)
+      // Projects with a public URL only: the test targets the project's own URL (docs/load-test.md);
+      // the form offers the hosts the API allows (none while only the gateway reaches it)
       id:        'load-test',
       labelKey:  'observability.tabs.loadTest',
       component: lazy(() => import('./components/LoadTestTab.vue')),
-      visibleIf: (project) => CODE_TYPES.includes(project?.service_type) && isHttp(project) && usePermissionsStore().can('metrics.view', project.id),
+      visibleIf: (project) => CODE_TYPES.includes(project?.service_type) && hasPublicUrl(project) && usePermissionsStore().can('metrics.view', project.id),
       order:     23,
     },
   )

@@ -176,8 +176,8 @@ const tenantDomainCard = computed(() =>
           <div class="w-1 h-8 rounded-full shrink-0" style="background:linear-gradient(180deg,rgb(var(--brand-500)),rgb(var(--brand-700)))"></div>
           <h3 class="text-base font-semibold text-gray-100">{{ t('settings.platformTitle') }}</h3>
         </div>
-        <!-- Stats ribbon -->
-        <div data-tour="settings-stats" class="grid grid-cols-3 gap-4 mb-6">
+        <!-- Stats ribbon: one column on a phone (three would cut their labels and numbers) -->
+        <div data-tour="settings-stats" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <div class="rounded-xl border border-gray-800 bg-gray-900/80 p-4 relative overflow-hidden">
             <div class="absolute inset-x-0 top-0 h-px" style="background:linear-gradient(90deg,rgb(var(--brand-500)),rgb(var(--brand-700)))" />
             <div class="flex items-center gap-3">
@@ -222,10 +222,11 @@ const tenantDomainCard = computed(() =>
           </div>
         </div>
 
-        <!-- Main grid -->
-        <div :class="isTenantContext ? '' : 'grid grid-cols-5 gap-6 items-start'">
+        <!-- Main grid: configuration left, regions right; one column below md (a phone), the
+             configuration first, as the tour goes -->
+        <div :class="isTenantContext ? '' : 'grid grid-cols-1 md:grid-cols-5 gap-6 items-start'">
           <!-- Left: Configuration (hidden for tenants) -->
-          <div v-if="!isTenantContext" class="col-span-2 space-y-4">
+          <div v-if="!isTenantContext" class="md:col-span-2 min-w-0 space-y-4">
             <div class="card" data-tour="settings-endpoint">
               <div class="flex items-center gap-2 mb-4 pb-3 border-b border-gray-800">
                 <Globe class="w-4 h-4" style="color:rgb(var(--brand-500))" />
@@ -332,7 +333,7 @@ const tenantDomainCard = computed(() =>
           <TimezoneCard v-if="isTenantContext" class="mb-6" />
 
           <!-- Regions -->
-          <div :class="isTenantContext ? '' : 'col-span-3 space-y-4'">
+          <div :class="isTenantContext ? '' : 'md:col-span-3 min-w-0 space-y-4'">
             <div class="card">
               <div class="flex items-center gap-2 mb-4 pb-3 border-b border-gray-800">
                 <Package class="w-4 h-4" style="color:rgb(var(--brand-500))" />

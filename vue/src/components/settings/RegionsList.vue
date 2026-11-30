@@ -80,7 +80,8 @@ function fmtTimeAgo(iso) {
         :data-region-row="r.name"
       >
         <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2">
+          <!-- the name and its badges wrap on a narrow screen (a phone) -->
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
             <!-- Synced regions: minimal display -->
             <template v-if="r.is_synced">
               <span class="font-medium text-gray-100 font-mono">{{ r.name }}</span>

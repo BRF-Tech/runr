@@ -207,7 +207,7 @@ export default {
       metered: 'Test traffic is metered and billed like any other traffic of the project (pay as you go).',
       quota: '{used} of {limit} tests today',
       disabled: 'Load tests are turned off on this installation.',
-      noTarget: 'The project has no HTTP endpoint to test.',
+      noTarget: 'The project\'s own URL does not answer (for example while only its gateway route reaches it): a load test has nothing to target.',
       start: 'Start test',
       started: 'Load test started',
       stop: 'Stop test',

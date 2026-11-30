@@ -6,6 +6,7 @@ import { useRealtimeNotifications } from '@/composables/useRealtimeNotifications
 import { fetchVersion } from '@/api/version'
 import ToastContainer from '@/components/ToastContainer.vue'
 import ConfirmContainer from '@/components/ConfirmContainer.vue'
+import DemoLinkDialog from '@/components/DemoLinkDialog.vue'
 import MigrationWarningBar from '@/components/MigrationWarningBar.vue'
 import RuntimePatchBanner from '@/components/RuntimePatchBanner.vue'
 import { useBrandingStore } from '@/modules/white-label/stores/branding'
@@ -54,4 +55,6 @@ function viewKey(route) {
   </RouterView>
   <ToastContainer />
   <ConfirmContainer />
+  <!-- A link into a demo region shows the demo screen instead of a browser error -->
+  <DemoLinkDialog />
 </template>

@@ -207,7 +207,7 @@ export default {
       metered: 'Test trafiği projenin diğer trafiği gibi ölçülür ve faturalanır (kullandıkça öde).',
       quota: 'Bugün {limit} testten {used} tanesi kullanıldı',
       disabled: 'Yük testleri bu kurulumda kapalı.',
-      noTarget: 'Projenin test edilecek bir HTTP uç noktası yok.',
+      noTarget: 'Projenin kendi adresi yanıt vermiyor (örneğin projeye yalnız gateway route\'u üzerinden erişiliyorsa): yük testinin hedefleyeceği bir adres yok.',
       start: 'Testi başlat',
       started: 'Yük testi başladı',
       stop: 'Testi durdur',

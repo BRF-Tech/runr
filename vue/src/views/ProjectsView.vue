@@ -198,7 +198,9 @@ usePlatformSync({ projects, refetch: silentRefresh, journals: { projects: journa
           ><Gauge class="w-3.5 h-3.5" />{{ rightsizingLabel }}</RouterLink>
         </div>
 
-        <div class="flex items-center gap-3">
+        <!-- Wraps on a phone: in one row the search, the type tabs and the dropdowns are 635 px
+             wide, which widened the whole page past the screen (and a dialog centred on it) -->
+        <div class="flex flex-wrap items-center gap-3">
           <input
             data-tour="search-input"
             v-model="searchQuery"

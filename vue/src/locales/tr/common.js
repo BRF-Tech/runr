@@ -20,6 +20,17 @@ export default {
     cpu:       'İşlem Gücü',
   },
 
+  // Demo bölgesine giden bir bağlantının demo ekranı (DemoLinkDialog)
+  demoLink: {
+    title:        'Demo adresi',
+    body:         'Bu adres demonun bölgesi {region} içinde. Arkasında çalışan bir küme yok: orada hiçbir şey yanıt vermez, bu yüzden konsol bu bağlantıyı açmaz.',
+    bodyNoRegion: 'Bu adres bir demo bölgesine ait. Arkasında çalışan bir küme yok: orada hiçbir şey yanıt vermez, bu yüzden konsol bu bağlantıyı açmaz.',
+    own:          'Kendi RunR kurulumunuzda aynı bağlantı projeyi kendi kümenizde açar.',
+    install:      'Kendi RunR kurulumunuz',
+    ok:           'Anladım',
+    close:        'Kapat',
+  },
+
   cron: {
     everyMinute:    'Her dakika',
     everyNMinutes:  'Her {n} dakikada bir',

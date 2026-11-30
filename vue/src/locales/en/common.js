@@ -20,6 +20,17 @@ export default {
     cpu:      'CPU',
   },
 
+  // The demo screen of a link into a demo region (DemoLinkDialog)
+  demoLink: {
+    title:        'Demo address',
+    body:         'This address belongs to {region}, the region of the demo. No cluster runs behind it: nothing answers there, so the console does not open it.',
+    bodyNoRegion: 'This address belongs to a demo region. No cluster runs behind it: nothing answers there, so the console does not open it.',
+    own:          'On your own RunR, the same link opens the project on your cluster.',
+    install:      'Run your own RunR',
+    ok:           'Got it',
+    close:        'Close',
+  },
+
   cron: {
     everyMinute:    'Every minute',
     everyNMinutes:  'Every {n} minutes',

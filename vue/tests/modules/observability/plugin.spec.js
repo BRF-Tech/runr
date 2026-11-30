@@ -45,10 +45,16 @@ describe('observability module plugin', () => {
     expect(traces.visibleIf({ id: 'p2', service_type: 'xaas' })).toBe(true)
     expect(replay.visibleIf({ id: 'p2', service_type: 'faas' })).toBe(true)
     expect(uptime.visibleIf({ id: 'p1', service_type: 'caas' })).toBe(true)
-    // load tests: HTTP projects only
-    expect(loadTest.visibleIf({ id: 'p1', service_type: 'xaas', config: { trigger_type: 'http' } })).toBe(true)
-    expect(loadTest.visibleIf({ id: 'p1', service_type: 'xaas', config: { trigger_type: 'queue' } })).toBe(false)
-    expect(loadTest.visibleIf({ id: 'p1', service_type: 'maas', config: { trigger_type: 'http' } })).toBe(false)
+    // load tests: projects with a public URL only, by the API's rule (endpoint_url), not the
+    // config's single trigger_type
+    const url = 'https://orders.eu.runr.test'
+    expect(loadTest.visibleIf({ id: 'p1', service_type: 'xaas', endpoint_url: url, config: { trigger_type: 'http' } })).toBe(true)
+    // an HTTP trigger behind a queue trigger: the service is public, endpoint_url says so
+    expect(loadTest.visibleIf({ id: 'p1', service_type: 'xaas', endpoint_url: url, config: { trigger_type: 'queue' } })).toBe(true)
+    // a queue project, or an HTTP one in access mode internal: no public URL
+    expect(loadTest.visibleIf({ id: 'p1', service_type: 'xaas', endpoint_url: null, config: { trigger_type: 'queue' } })).toBe(false)
+    expect(loadTest.visibleIf({ id: 'p1', service_type: 'xaas', endpoint_url: null, config: { trigger_type: 'http' } })).toBe(false)
+    expect(loadTest.visibleIf({ id: 'p1', service_type: 'maas', endpoint_url: url, config: { trigger_type: 'http' } })).toBe(false)
 
     const visible = registry.settingsTabs.filter((t) => t.visibleIf()).map((t) => t.key)
     expect(visible).toEqual([])
