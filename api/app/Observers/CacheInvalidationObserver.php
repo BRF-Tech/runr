@@ -7,6 +7,7 @@ use App\Models\Deployment;
 use App\Models\DeploymentRollout;
 use App\Models\ExecutorImage;
 use App\Models\FaasConfig;
+use App\Models\GatewayRoute;
 use App\Models\KnativeRegion;
 use App\Models\Project;
 use App\Models\ProjectDomain;
@@ -88,7 +89,10 @@ class CacheInvalidationObserver implements ShouldHandleEventsAfterCommit
                 CacheVersionService::projectScope((string) $model->project_id),
                 'settings',
             ],
-            $model instanceof ProjectDomain => [
+            // a gateway route (and its gateway_only) changes the project's answers: endpoint_url,
+            // its environments' url and default_url, the load test targets (PublicEndpoint)
+            $model instanceof ProjectDomain,
+            $model instanceof GatewayRoute => [
                 'projects',
                 CacheVersionService::projectScope((string) $model->project_id),
             ],

@@ -3,7 +3,6 @@
 namespace Modules\Tenancy\Jobs;
 
 use App\Jobs\Concerns\BroadcastsJobCompletion;
-use App\Models\ExecutorImage;
 use App\Models\KnativeRegion;
 use App\Models\User;
 use Database\Seeders\Concerns\DemoProjectsTrait;
@@ -30,7 +29,7 @@ class SeedTenantDemoJob implements ShouldQueue
 
     public function handle(): void
     {
-        $this->seedEolRuntimes();
+        $this->seedDemoEolRuntimes();
 
         // The deployments name their deployer by user name, as a deploy does
         $username = User::query()->whereKey($this->userId)->value('username') ?? 'admin';
@@ -98,18 +97,6 @@ class SeedTenantDemoJob implements ShouldQueue
                     'request_timeout' => 300,
                 ],
             ]
-        );
-    }
-
-    private function seedEolRuntimes(): void
-    {
-        ExecutorImage::firstOrCreate(
-            ['runtime' => 'python', 'version' => '3.9'],
-            ['docker_image' => 'ghcr.io/brf-tech/runr/exec-python:3.9', 'is_default' => false, 'is_active' => true, 'eol_at' => '2025-10-07', 'sort_order' => 90],
-        );
-        ExecutorImage::firstOrCreate(
-            ['runtime' => 'nodejs', 'version' => '18'],
-            ['docker_image' => 'ghcr.io/brf-tech/runr/exec-nodejs:18', 'is_default' => false, 'is_active' => true, 'eol_at' => now()->addWeeks(8)->toDateString(), 'sort_order' => 90],
         );
     }
 

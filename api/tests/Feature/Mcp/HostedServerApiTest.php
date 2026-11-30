@@ -13,6 +13,7 @@ use App\Support\Secrets\SecretColumns;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Tests\Concerns\BuildsTriggerFixtures;
 use Tests\Concerns\FakesRegionSecrets;
 use Tests\Feature\Mcp\Tools\McpToolFixtures;
 use Tests\TestCase;
@@ -24,7 +25,7 @@ use Tests\TestCase;
  */
 class HostedServerApiTest extends TestCase
 {
-    use FakesRegionSecrets, McpToolFixtures, RefreshDatabase;
+    use BuildsTriggerFixtures, FakesRegionSecrets, McpToolFixtures, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -134,6 +135,31 @@ class HostedServerApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('trigger_type');
         $this->assertSame(0, HostedServer::count());
+    }
+
+    /**
+     * The project's enabled triggers decide (docs/triggers.md#what-a-project-runs), not its
+     * config's trigger_type, which names the first one only: an http trigger behind a queue trigger
+     * serves the function URL the gateway forwards to; a project whose only http trigger is
+     * switched off serves nothing there.
+     */
+    public function test_an_enabled_http_trigger_anywhere_in_the_trigger_list_is_served(): void
+    {
+        $project = $this->containerProject('jobs');
+        $project->containerConfig->forceFill(['trigger_type' => 'queue', 'queue_stream' => 'jobs'])->save();
+        $this->addTrigger($project, 'http');
+        $this->assertSame('queue', $project->fresh()->containerConfig->trigger_type);
+
+        $this->signedIn($this->owner)->putJson($this->url($project), ['access_mode' => 'token'])->assertCreated();
+
+        $quiet = $this->containerProject('quiet');
+        $quiet->triggers()->update(['enabled' => false]);
+        $this->assertSame('http', $quiet->fresh()->containerConfig->trigger_type);
+
+        $this->signedIn($this->owner)->putJson($this->url($quiet->fresh()), ['access_mode' => 'token'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('trigger_type');
+        $this->assertSame(1, HostedServer::count());
     }
 
     public function test_permissions(): void

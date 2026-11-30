@@ -87,6 +87,69 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.11 → 0.7.12
+
+0.7.12 is a security release. On 0.6.0 to 0.7.11 a change of a project's network could open the own
+address of a project reached only through its gateway ([Only through the
+gateway](api-product.md#only-through-the-gateway)): upgrade if you use gateway-only routes. There is
+no database migration, the images keep their names, and nothing has to be set
+([Procedure](#procedure)). The region Job moves the region agent and the event gateway to 0.7.12
+([Order of operations](#order-of-operations)); a region that pulls through a mirror of its own needs
+`agent:0.7.12` and `queue-consumer:0.7.12` there before the upgrade.
+
+- **A change of a project's network no longer opens the own address of a gateway-only project.**
+  A gateway route with `gateway_only: true` makes the project's Knative Service cluster-local, so
+  callers cannot get around the route's API keys, JWT check, plans and metering. Every deploy
+  renders it so, but a change of the project's network, applied to the running Service, took the
+  label off again for an `http` project: a new access mode (`PUT /api/projects/{project}/network`,
+  `runr network set`, `runr.yaml` `network:`, an organization import), a caller added to or removed
+  from its allow list, a caller project of the organization renamed or deleted, or the retry of
+  such a change. The own address then served everyone until the project's next deploy. In access
+  mode `allowlist` the allow-listed addresses kept the own address even after a deploy, through
+  the allowlist route of the public host, which goes to the Service past its label. Every writer of
+  the label now decides by the deploy's one rule; an environment's gateway-only route does the same
+  to the environment's Service.
+- **The upgrade closes what an earlier release opened.** `php artisan region:reconcile`, which the
+  region Job of the upgrade runs, writes the network of every gateway-only workload whose Knative
+  Service is not cluster-local, or in access mode `allowlist` still has the allowlist route of its
+  public host (step `gateway-routes`, line `closed the own address of <workload> (route <path> of
+  gateway <name> …)`). A workload it cannot read or write is a `warning:` line and is tried again by
+  the next run; a deploy of the project closes it too.
+- **A gateway-only change the region does not take is tried again.** Turning `gateway_only` on or
+  off, a new gateway-only route and removing one write the Service at once; when that write did not
+  reach the region the change was dropped until the next deploy. It is now tried again for about
+  twelve minutes, and `POST` / `PATCH /api/gateways/{gateway}/routes…` answer with a `warning` that
+  the console and the MCP tools show.
+- **Turning gateway-only off opens the own address at once** also for a project whose `http`
+  trigger is not its first, and a Service that is cluster-local for another reason keeps its label.
+- **Public URLs follow one rule.** An environment reached only through its gateway has
+  `default_url` `null`; an environment shows `url` and `default_url` only when its project has a
+  public URL; load tests need the project's own URL (`422 internal_only`, `422 gateway_only`); an
+  MCP server is served from an enabled `http` trigger in any position of the trigger list.
+- **The console** shows the Load test tab for projects with a public URL, fits a phone on the
+  platform settings and projects pages, and opens a demo screen for a link into a demo region (the
+  regions of `GET /api/settings` carry `demo_domain`). The tours are unchanged.
+
+From 0.7.10 or earlier, upgrade straight to 0.7.12 and read [0.7.10 → 0.7.11](#0710--0711) first:
+0.7.11 moved RunR's helper images and Go functions to Alpine 3.24 and deprecated PHP 8.2 in the
+bundled runtime catalog.
+
+### Until you can upgrade
+
+On 0.6.0 to 0.7.11, deploy a gateway-only project again after every change of its network (a new
+access mode, a caller added to or removed from its allow list, a caller project of the organization
+renamed or deleted): the deploy closes its own address for everyone. In access mode `allowlist` the
+allow-listed addresses keep reaching the own address until the upgrade. A gateway-only project
+whose own address `https://<slug>.<function domain>` answers anything but the region's `404` needs
+that deploy now.
+
+### Back to 0.7.11
+
+A `helm rollback` (`helm history runr -n runr` lists the revisions); nothing runs on the database,
+and the region Job of the rollback moves the region agent and the event gateway back to 0.7.11. The
+security fix goes with it: on 0.7.11, deploy a gateway-only project again after a change of its
+network. **Never uninstall** to go back.
+
 ## 0.7.10 → 0.7.11
 
 0.7.11 moves RunR's helper images and Go functions to Alpine 3.24, deprecates PHP 8.2 in the bundled

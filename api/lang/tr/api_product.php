@@ -33,6 +33,7 @@ return [
         'taken' => 'Projenin :environment ortamının zaten bir gateway route\'u var: onu değiştirin ya da kaldırın.',
         'path_taken' => 'Gateway\'in :path yolunda zaten bir route\'u var.',
         'region_mismatch' => ':environment ortamı :region bölgesinde çalışıyor: ona giden bir route o bölgedeki bir gateway\'e aittir.',
+        'gateway_only_not_applied' => 'Kaydedildi, ancak bölge "Yalnız gateway üzerinden" ayarını henüz almadı: iş yükünün kendi adresi hâlâ eskisi gibi yanıt veriyor olabilir. RunR yaklaşık on iki dakika boyunca yeniden dener; projenin bir dağıtımı da bunu uygular.',
     ],
     'auth_service' => [
         'no_callback_url' => 'RunR, bölgenin gördüğü adresini bilmiyor. Bölgenin agent URL\'sini ya da RUNR_GATEWAY_AUTH_CALLBACK_URL\'yi ayarlayın.',

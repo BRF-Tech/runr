@@ -8,6 +8,7 @@ use App\Models\Deployment;
 use App\Models\DeploymentRollout;
 use App\Models\ExecutorImage;
 use App\Models\FaasConfig;
+use App\Models\GatewayRoute;
 use App\Models\ImageSecurityReport;
 use App\Models\KnativeRegion;
 use App\Models\Project;
@@ -150,6 +151,7 @@ class AppServiceProvider extends ServiceProvider
             FaasConfig::class,
             ContainerConfig::class,
             ProjectDomain::class,
+            GatewayRoute::class,
         ];
 
         foreach ($models as $model) {

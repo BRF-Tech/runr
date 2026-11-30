@@ -17,6 +17,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Runtimes\RuntimeRegistry;
 use App\Support\Rbac\Rbac;
 use App\Support\TenantAccess;
+use App\Triggers\ProjectTriggers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -127,7 +128,10 @@ class HostedServerController extends Controller
         if (! $project->isSupportedType()) {
             abort(422, __('mcp.unsupported_type'));
         }
-        if (self::triggerType($project) !== 'http') {
+        // an enabled http trigger in any position of the trigger list (docs/triggers.md): the
+        // gateway forwards to the function URL it serves; the config's trigger_type names the first
+        // trigger only (an http trigger behind a queue trigger serves)
+        if (! app(ProjectTriggers::class)->plan($project)->has('http')) {
             return response()->json([
                 'message' => __('mcp.http_trigger_required'),
                 'errors' => ['trigger_type' => [__('mcp.http_trigger_required')]],
@@ -276,17 +280,5 @@ class HostedServerController extends Controller
             'method' => $rpc['method'],
             'name' => $rpc['name'],
         ])->header('Cache-Control', 'no-store');
-    }
-
-    private static function triggerType(Project $project): ?string
-    {
-        $config = match ($project->service_type) {
-            'xaas' => $project->xaasConfig,
-            'faas' => $project->faasConfig,
-            'caas' => $project->containerConfig,
-            default => null,
-        };
-
-        return $config?->trigger_type ?: 'http';
     }
 }

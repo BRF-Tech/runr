@@ -10,6 +10,7 @@ use App\Models\Project;
 use App\Models\ProjectDomain;
 use App\Models\User;
 use App\Services\KubernetesClient;
+use App\Support\Projects\PublicEndpoint;
 use App\Workflows\Engine\EndpointResolver;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -69,13 +70,15 @@ class LoadTestService
     /**
      * Hosts a test of the project may target: the function host (https://<slug>.<region domain>)
      * and the project's custom domains routed on the region (status active = ownership verified
-     * and routed). Empty for a project without an HTTP endpoint.
+     * and routed). Empty unless its own address serves a public URL (PublicEndpoint::servesOwnUrl():
+     * the k6 pod sends the requests to the region's public ingress, which has no route for a
+     * schedule, queue or internal project, nor for one reached only through its gateway — 404).
      *
      * @return list<string>
      */
     public function targets(Project $project): array
     {
-        if (! self::httpTriggered($project)) {
+        if (! PublicEndpoint::servesOwnUrl($project)) {
             return [];
         }
 
@@ -97,16 +100,18 @@ class LoadTestService
         return array_values(array_unique($hosts));
     }
 
-    public static function httpTriggered(Project $project): bool
+    /**
+     * Why no test of the project can start because its own address serves no public URL
+     * (PublicEndpoint::ownUrlMissing()), or null when it may be tested.
+     */
+    private static function notServed(Project $project): ?LoadTestException
     {
-        $config = match ($project->service_type) {
-            'xaas' => $project->xaasConfig,
-            'faas' => $project->faasConfig,
-            'caas' => $project->containerConfig,
-            default => null,
+        return match (PublicEndpoint::ownUrlMissing($project)) {
+            null => null,
+            PublicEndpoint::INTERNAL => new LoadTestException(__('observability.load_test.internal_only'), 422, 'internal_only'),
+            PublicEndpoint::GATEWAY_ONLY => new LoadTestException(__('observability.load_test.gateway_only'), 422, 'gateway_only'),
+            default => new LoadTestException(__('observability.load_test.not_http'), 422, 'not_http'),
         };
-
-        return $config !== null && ($config->trigger_type ?? 'http') === 'http';
     }
 
     /**
@@ -141,8 +146,8 @@ class LoadTestService
         if (! self::enabled()) {
             throw new LoadTestException(__('observability.load_test.disabled'), 403, 'load_tests_disabled');
         }
-        if (! self::httpTriggered($project)) {
-            throw new LoadTestException(__('observability.load_test.not_http'), 422, 'not_http');
+        if ($refusal = self::notServed($project)) {
+            throw $refusal;
         }
         if ($project->isStopped()) {
             throw new LoadTestException(__('api.project.stopped', ['reason' => (string) $project->stop_reason]), 409, 'project_stopped');

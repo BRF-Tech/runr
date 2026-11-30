@@ -160,7 +160,13 @@ environment's attachments. CLI: `runr bindings attach|detach|attachments --env s
 
 ## Domains
 
-Every environment has its default URL `https://<workload>.<function domain>`. A custom domain is
+Every environment of a project that serves HTTP has its default URL
+`https://<workload>.<function domain>`, by the rule of the project's own `endpoint_url`: an enabled
+`http` trigger and access mode not internal. The environments of a schedule project (a CronJob) or
+a queue project (a cluster-local service) have no public URL: their `url` and `default_url` are
+`null`, and the console shows no link. `default_url` is the environment's own address only while
+that address serves: an environment reached only through its gateway route
+([`gateway_only`](#gateway-routes)) has `default_url` `null` and its gateway URL as `url`. A custom domain is
 added to one environment (`POST /projects/{project}/domains` with `environment`) and routes to its
 workload; DNS checks and TLS work as for the project ([Custom domains](architecture.md)), with the
 DNS targets and the certificates of the region the environment runs in
@@ -186,7 +192,8 @@ consumers, plans and the metering of the calls work as on any route. Rules:
   than its project;
 - the project's own workload and each environment have one route; a path is used once per gateway;
 - `gateway_only` on an environment's route takes that environment's own URL away, as it does for
-  production; the environment's custom domains keep it from becoming gateway-only;
+  production: its `default_url` (`GET …/environments`) is `null` while the route is gateway-only;
+  the environment's custom domains keep it from becoming gateway-only;
 - an environment's deploy syncs its gateway; the environment's `url` (`GET …/environments`) is its
   gateway URL while it has a route;
 - `endpoint_type` stays the project's own workload's: a route to an environment does not change it.

@@ -10,6 +10,8 @@ use App\Jobs\LoadTests\CheckLoadTestJob;
 use App\Jobs\LoadTests\StartLoadTestJob;
 use App\Models\Deployment;
 use App\Models\DeploymentSession;
+use App\Models\Gateway;
+use App\Models\GatewayRoute;
 use App\Models\KnativeRegion;
 use App\Models\Notification;
 use App\Models\Observability\LoadTest;
@@ -29,6 +31,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\ActsWithRoles;
+use Tests\Concerns\BuildsTriggerFixtures;
 use Tests\Concerns\FakesObservabilityCluster;
 use Tests\TestCase;
 
@@ -42,7 +45,7 @@ use Tests\TestCase;
  */
 class LoadTestTest extends TestCase
 {
-    use ActsWithRoles, FakesObservabilityCluster, RefreshDatabase;
+    use ActsWithRoles, BuildsTriggerFixtures, FakesObservabilityCluster, RefreshDatabase;
 
     private const NS = '/api/v1/namespaces/runr-loadtest';
 
@@ -225,6 +228,55 @@ class LoadTestTest extends TestCase
 
         $this->assertSame(0, LoadTest::query()->count());
         Queue::assertNotPushed(StartLoadTestJob::class);
+    }
+
+    // A test targets the project's own URL on the region's public ingress, so only while that
+    // address serves: PublicEndpoint::servesOwnUrl(), the rule of the project's endpoint_url, its
+    // environments and custom domains — not the config's single trigger_type.
+
+    /** @return list<string> the hosts the form offers (GET …/load-tests meta.targets) */
+    private function targets(): array
+    {
+        return $this->signedIn($this->owner)->getJson("/api/projects/{$this->project->id}/load-tests")->assertOk()->json('meta.targets');
+    }
+
+    public function test_an_http_trigger_behind_a_queue_trigger_is_tested(): void
+    {
+        // the queue trigger first: the config's trigger_type says queue, the HTTP trigger still
+        // serves the public service
+        $this->addTrigger($this->project, 'queue', ['stream' => 'jobs'], ['position' => -1]);
+        $this->project->xaasConfig->updateQuietly(['trigger_type' => 'queue', 'queue_stream' => 'jobs']);
+
+        $this->assertSame(['orders.eu.runr.test'], $this->targets());
+        $this->start()->assertStatus(202)->assertJsonPath('data.host', 'orders.eu.runr.test');
+        Queue::assertPushed(StartLoadTestJob::class, 1);
+    }
+
+    public function test_an_internal_project_is_not_tested(): void
+    {
+        // access mode internal: a cluster-local service, reached on the internal network only
+        $this->project->forceFill(['access_mode' => Project::ACCESS_INTERNAL])->saveQuietly();
+
+        $this->assertSame([], $this->targets());
+        $this->start()->assertUnprocessable()->assertJsonPath('code', 'internal_only')
+            ->assertJsonPath('message', __('observability.load_test.internal_only'));
+        $this->assertSame(0, LoadTest::query()->count());
+    }
+
+    public function test_a_project_only_reached_through_its_gateway_is_not_tested(): void
+    {
+        // "only through the gateway": the route's URL is the project's only public one
+        $gateway = Gateway::query()->create(['user_id' => $this->owner->id, 'knative_region_id' => $this->region->id, 'subdomain' => 'jane', 'status' => 'active']);
+        $route = GatewayRoute::query()->create(['gateway_id' => $gateway->id, 'project_id' => $this->project->id, 'path' => '/orders', 'strip_prefix' => true, 'sort_order' => 1, 'gateway_only' => true]);
+
+        $this->assertSame([], $this->targets());
+        $this->start()->assertUnprocessable()->assertJsonPath('code', 'gateway_only')
+            ->assertJsonPath('message', __('observability.load_test.gateway_only'));
+        $this->assertSame(0, LoadTest::query()->count());
+
+        // its own URL serves again once the route is not gateway-only
+        $route->update(['gateway_only' => false]);
+        $this->assertSame(['orders.eu.runr.test'], $this->targets());
     }
 
     public function test_reading_needs_metrics_view_and_running_needs_deploy(): void

@@ -459,8 +459,9 @@ permissions as the tools (`projects.view`, `logs.view`).
 
 ## Hosting MCP servers
 
-Any project with the HTTP trigger — XaaS, FaaS or CaaS, any runtime — can be served as an MCP
-server. The project's **MCP** tab turns it into one; **Projects → New MCP server** creates one
+Any project with an enabled `http` trigger, in any position of its
+[trigger list](triggers.md#what-a-project-runs) — XaaS, FaaS or CaaS, any runtime — can be served
+as an MCP server. The project's **MCP** tab turns it into one; **Projects → New MCP server** creates one
 from a template in one step.
 
 ### Templates

@@ -7,6 +7,7 @@ use App\Http\Resources\ProjectResource;
 use App\Models\FaasConfig;
 use App\Models\KnativeRegion;
 use App\Models\Project;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Tests\TestCase;
 
 /**
@@ -37,6 +38,9 @@ class E2eFunctionUrlTest extends TestCase
         $project = (new Project)->forceFill(['id' => '01J9ZPROJECT00000000000000', 'slug' => 'orders', 'service_type' => 'faas']);
         $project->setRelation('faasConfig', (new FaasConfig)->forceFill(['trigger_type' => 'http']));
         $project->setRelation('knativeRegion', $region);
+        // its trigger list as the API loads it: none stored, the config's http trigger (this test
+        // has no database; the endpoint_url rule reads the triggers, App\Support\Projects\PublicEndpoint)
+        $project->setRelation('triggers', new EloquentCollection);
         $reported = (new \ReflectionMethod(ProjectResource::class, 'resolveEndpointUrl'))->invoke(new ProjectResource($project));
 
         $this->assertSame('https://orders.eu.runr.test', $reported);

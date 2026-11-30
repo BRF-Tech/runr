@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\ApiProduct;
 
+use App\Jobs\ApplyProjectNetworkJob;
 use App\Models\Gateway;
 use App\Models\GatewayRoute;
 use App\Models\Project;
@@ -10,6 +11,7 @@ use App\Services\ApiProduct\GatewayAuthConfig;
 use App\Services\Dns\DnsResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\ActsWithRoles;
@@ -222,6 +224,28 @@ class GatewayRouteCreateTest extends TestCase
 
         $patch = $this->k8sCall('PATCH', "/apis/serving.knative.dev/v1/namespaces/fn/services/{$this->orders->slug}");
         $this->assertSame('cluster-local', $patch['body']['metadata']['labels']['networking.knative.dev/visibility']);
+    }
+
+    /** A new gateway-only route the region does not take is tried again; the answer says so. */
+    public function test_a_new_gateway_only_route_the_region_misses_is_tried_again_and_said(): void
+    {
+        Queue::fake([ApplyProjectNetworkJob::class]);
+        $this->k8sResponses["PATCH /apis/serving.knative.dev/v1/namespaces/fn/services/{$this->orders->slug}"] = [500, ['kind' => 'Status', 'message' => 'etcdserver: request timed out']];
+
+        $this->addRoute(['project_id' => $this->orders->id, 'path' => '/orders', 'auth_mode' => 'key', 'gateway_only' => true])
+            ->assertCreated()
+            ->assertJsonPath('data.gateway_only', true)
+            ->assertJsonPath('warning', __('api_product.route.gateway_only_not_applied'));
+
+        Queue::assertPushed(ApplyProjectNetworkJob::class, fn (ApplyProjectNetworkJob $job) => $job->projectId === (string) $this->orders->id);
+
+        // one the region takes: no warning, no retry
+        Queue::fake([ApplyProjectNetworkJob::class]);
+        unset($this->k8sResponses["PATCH /apis/serving.knative.dev/v1/namespaces/fn/services/{$this->orders->slug}"]);
+        $this->addRoute(['project_id' => $this->billing->id, 'path' => '/billing', 'gateway_only' => true])
+            ->assertCreated()
+            ->assertJsonMissingPath('warning');
+        Queue::assertNotPushed(ApplyProjectNetworkJob::class);
     }
 
     public function test_gateway_only_is_refused_on_creation_while_the_project_has_custom_domains(): void

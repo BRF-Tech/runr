@@ -41,6 +41,8 @@ return [
     'load_test' => [
         'disabled' => 'Load tests are turned off on this installation.',
         'not_http' => 'A load test needs an HTTP-triggered project.',
+        'internal_only' => 'A load test targets the project\'s own URL: in access mode internal the project has none, it is reached on the internal network only.',
+        'gateway_only' => 'A load test targets the project\'s own URL: the project is reachable only through its gateway route, so its own URL does not answer.',
         'not_deployed' => 'The project has no active deployment to test. Deploy it first.',
         'region_unavailable' => 'Region :region cannot run a load test right now (no cluster connection, inactive, in maintenance or moving).',
         'host_not_allowed' => ':host is not this project\'s URL. A load test targets the project\'s function URL or one of its active custom domains.',

@@ -8,6 +8,164 @@ did not change says so.
 
 ## [Unreleased]
 
+## [0.7.12] - 2026-11-30
+
+### Upgrade notes
+
+- **0.7.12 is a security release: upgrade from 0.6.0 to 0.7.11 if a project is reached only
+  through its gateway** (a gateway route with `gateway_only: true`). Upgrading from 0.7.11 needs no
+  migration and no new value. The API, Horizon, the scheduler and Reverb restart once on the new
+  image tag, and the region Job moves the region agent and the event gateway (`agent`,
+  `queue-consumer`) to 0.7.12 as in every release. A region that pulls through a mirror of its own
+  needs `agent:0.7.12` and `queue-consumer:0.7.12` there first ([0.7.11 → 0.7.12 in
+  upgrade.md](docs/upgrade.md#0711--0712)).
+- **The upgrade closes an own address an earlier release opened.** The region Job's step
+  `gateway-routes` writes the network of every gateway-only workload whose Knative Service is not
+  cluster-local, or in access mode `allowlist` still has the allowlist route of its public host,
+  and logs `closed the own address of <workload> …`. Read the Job's log after the upgrade
+  (`kubectl -n runr logs job/runr-region-reconcile-<revision>`): a `warning:` line names a workload
+  it could not close, which a deploy of the project closes.
+- **Until you can upgrade, deploy a gateway-only project again after every change of its
+  network**: a new access mode, a caller added to or removed from its allow list, a caller project
+  of the organization renamed or deleted. The deploy closes the own address for everyone; in access
+  mode `allowlist` the allow-listed addresses keep reaching it until the upgrade
+  ([Until you can upgrade](docs/upgrade.md#until-you-can-upgrade)).
+- **From 0.7.10 or earlier, upgrade straight to 0.7.12** and read [0.7.10 →
+  0.7.11](docs/upgrade.md#0710--0711) first: 0.7.11 moved RunR's helper images to Alpine 3.24 and
+  deprecated PHP 8.2.
+- **Back to 0.7.11 is a `helm rollback`**; nothing runs on the database, and the security fix goes
+  with it.
+
+### Fixed
+
+- **A project whose `http` trigger is not its first can be served as an MCP server.** `PUT
+  /api/projects/{project}/mcp-server` (the console's MCP tab, `mcp_server_configure`) checked the
+  config's single `trigger_type`, the first trigger only: a project with its `http` trigger behind
+  a queue or schedule trigger was refused with "An MCP server needs the http trigger", and a
+  project whose only `http` trigger was switched off was accepted, though nothing serves the
+  function URL the gateway forwards to. It now asks for an enabled `http` trigger in any position
+  of the trigger list.
+- **Turning "only through the gateway" off opens the project's own address at once.** With
+  `gateway_only: false` on a route, or a gateway-only route removed, RunR takes the cluster-local
+  label off the running Knative Service. It decided that from the config's single `trigger_type`:
+  a project whose `http` trigger sits behind a queue trigger (the queue trigger first) kept its own
+  address closed until its next deploy, and a Service that is cluster-local for another reason
+  lost the label and was published until then (a schedule trigger first next to a queue trigger,
+  or a project in access mode internal). The running Service now gets the visibility its deploy
+  renders, from the project's enabled triggers and its access mode: public when a trigger serves
+  HTTP (`http`, `workflow`) and the access mode is not internal, cluster-local otherwise. An
+  environment's route does the same to the environment's Service.
+- **An environment reached only through its gateway has no `default_url`; load tests need the
+  project's own URL.** With `gateway_only` on its gateway route an environment's own address (or
+  production's) stops serving, yet `GET /api/projects/{project}/environments` still gave it as
+  `default_url`. It is `null` now while the route is gateway-only; `url` stays the gateway URL.
+  Load tests kept their own copy of the HTTP check, the config's single `trigger_type`: a project
+  whose `http` trigger is not its first could not be tested, while a project in access mode
+  internal or reachable only through its gateway was offered its function host, where the region's
+  ingress answers 404. Load tests now follow the rule of `endpoint_url` and custom domains: the
+  project's own URL must serve. `POST …/load-tests` refuses the two with 422 `internal_only` and
+  `gateway_only`, `meta.targets` is empty for them, and the console shows the Load test tab for
+  projects with a public URL (`endpoint_url`) instead of reading the trigger type itself. The API's
+  response cache now watches gateway routes too: a change of a route (a new one, `gateway_only` on
+  or off) refreshes the project's cached `GET` answers at once, where a change that touched no
+  other watched row could leave them up to a minute old.
+- **The platform settings page fits a phone.** `/settings` was 494 px wide on a 390 px phone (466 px
+  at 320 px): a region's row kept its name and badges (Demo, Operator, Serving, Redis) on one line
+  past the screen's edge, the configuration and the regions stayed side by side at two and three
+  fifths of the screen (labels cut, the switches' text outside their cards), and the three stats
+  cards cut their labels. Below the `md` width the configuration and the regions now stack in one
+  column (the configuration first, the order of the tour), below `sm` the stats cards too, and a
+  region's badges wrap. Nothing is hidden; wider screens are unchanged; the tour's targets are the
+  same.
+- **An environment shows a URL only when its project has a public one.** `GET /api/projects/{project}/environments`
+  gave every environment `url` and `default_url` `https://<workload>.<function domain>`, also the
+  environments of a schedule project (a CronJob), a queue project (a cluster-local service) and a
+  project in access mode internal, which have no public URL: the project's own `endpoint_url` and
+  its custom domains already said so, but the console's Environments tab and environment switcher
+  linked to a host nothing serves. One rule now decides it for the project's `endpoint_url`, its
+  environments and custom domains: a CaaS, XaaS or FaaS project with an enabled `http` trigger,
+  access mode not internal. Without it `url` and `default_url` are `null` and the console shows no
+  link. Two more cases follow from the one rule: a project whose `http` trigger is not its first
+  (primary) trigger shows its `endpoint_url` again, as its public service and its custom domains
+  already did, and a row of a former AI type (never deployed since they were retired) shows none.
+- **The projects page fits a phone.** Its toolbar (search, the type tabs, the Runtime, Scaling and
+  Region filters) stayed in one row 635 px wide: on a 390 px phone the whole page became 659 px
+  wide, scrolled sideways, and a dialog centred on it (such as the demo screen below) opened half
+  off the screen. The toolbar wraps now, and below the `sm` width the filter dropdowns open across
+  the screen (1 rem from each side) instead of from their button's right edge, which put them off
+  the screen's left side once wrapped. Wider screens are unchanged; the tour's targets are the same.
+- **A link into a demo region shows a demo screen, not a certificate error.** A demo region has no
+  cluster, so nothing serves its projects' URLs (`https://<slug>.<region domain>`), its
+  environments' or its rollouts' hosts: on the public demo every such link ended on a browser TLS
+  error, the name resolving through the zone's wildcard to a web server without a certificate for
+  it. The console now checks every link it renders, whichever page or component, against the demo
+  regions' function domains and opens a *Demo address* screen instead (the address, the demo
+  region it belongs to, that nothing answers there; English and Turkish). A click, a middle click,
+  Ctrl/Cmd-click and Enter all stop there; every other link opens as before. The regions of
+  `GET /api/settings` carry the domain as `demo_domain` (null for any other region); the console
+  loads them once signed in, so the first click knows it. The tours are unchanged: no control was
+  added, moved or removed.
+- **The demo data is current on the day it is seeded.** The public demo is seeded again every night
+  (`runr:install --demo`), but parts of what it showed were fixed in the seeder and had aged: a
+  Node.js 18 card "8 weeks to its end of life" (an end of life the seeder made up, eight weeks after
+  every seeding; Node.js 18 ended in April 2025), Node.js 20 and 22 and Python 3.12 where the
+  catalog offers Python 3.15 and Node.js 26, a history whose newest deployment was four days old,
+  and no metrics at all. Now:
+  - the samples run the catalog's versions (`executor:sync` runs before the demo data): the
+    runtime's default, and the Node.js queue consumer the version before it; an installation that
+    has not synced runs the release's defaults;
+  - the red card is Python 3.9 with its real end of life (31 October 2025), the yellow card the
+    catalog's version whose end of life comes first (PHP 8.2, 31 December 2026, today), its
+    description saying when; without one in the catalog, Node.js 22 (30 April 2027). The demo writes
+    no other end of life and ignores the one an earlier release wrote;
+  - every history spans the twelve days before the seeding and ends in the hours before it (the
+    newest version six hours before, the rollback half an hour before);
+  - every project has a metrics history for each range of the Metrics History tab (1 hour to 90
+    days), from its first deployment to a day past the seeding: the later samples come into view as
+    the day goes on, so the charts stay current until the next nightly seeding. HTTP traffic follows
+    a daily curve, a queue consumer a little behind it, a schedule its runs, each with a cold start;
+  - the demo region shows the Knative Serving and Kubernetes versions the release installs.
+
+### Security
+
+- **A change of a project's network no longer opens the own address of a project reached only
+  through its gateway** (0.6.0 to 0.7.11). A gateway route with `gateway_only: true` makes the
+  project's Knative Service cluster-local, so callers cannot get around the route's API keys, JWT
+  check, plans and metering. Every deploy renders it so, but a change of the project's network,
+  applied to the running Service, took the label off again for an `http` project: a new access
+  mode (`PUT /api/projects/{project}/network`, `runr network set`, `runr.yaml` `network:`, an
+  organization import), a caller added to or removed from its allow list, a caller project of the
+  organization renamed or deleted, or the retry of such a change. The own address then served
+  everyone, without the route's authentication, until the project's next deploy. In access mode
+  `allowlist` the allow-listed addresses kept the own address even after a deploy, through its
+  allowlist route, which goes to the Service past its label. Every writer of the label now decides
+  by the deploy's one rule (`InternalNetworkService::clusterLocal()`): the Service stays
+  cluster-local while a gateway-only route leads to it, and in access mode `allowlist` its public
+  host gets no route (the gateway route keeps the address check). Turning gateway-only on or off
+  moves the allowlist route at once. Every writer puts the allowlist route of the public host on
+  the region before the label gives Knative's public route back, and takes the label first when
+  the Service closes, so the host never answers everyone in between (a change from access mode
+  internal to `allowlist` did it the other way round). An environment's gateway-only route does
+  the same to the environment's Service.
+  On an earlier release, a redeploy closes an address opened this way for everyone; in access mode
+  `allowlist` only this release closes it for the allow-listed addresses. The upgrade to this
+  release closes what an earlier one opened: the region Job (`php artisan region:reconcile`, step
+  `gateway-routes`) writes the network of every gateway-only workload whose Knative Service is not
+  cluster-local, or in access mode `allowlist` still has the allowlist route of its public host,
+  and logs `closed the own address of <workload> (route <path> of gateway <name> …)`; a workload
+  it cannot read or write is a `warning:` line, tried again by the next run.
+- **A gateway-only change the region does not take is tried again, and the answer says so.**
+  Turning `gateway_only` on or off, a new gateway-only route (also from an organization import)
+  and removing a gateway-only route write the Service's visibility at once. When that write did
+  not reach the region (its API server unreachable, the write refused, the read of the Service
+  failed) RunR dropped the failure: a route set gateway-only kept serving the own address, the
+  route's keys and JWT check bypassable, until the project's next deploy, and a failed read even
+  counted as "not deployed". Now the change is tried again from what RunR stores (the visibility
+  label and the allowlist routes of the public host, eight tries over about twelve minutes, the
+  retry of a network change), and `POST` / `PATCH /api/gateways/{gateway}/routes…` answer with a
+  `warning`; the console shows it instead of the success message, the MCP tools
+  `gateway_route_add` and `gateway_route_update` pass it on, an import notes it on the route.
+
 ## [0.7.11] - 2026-11-29
 
 ### Upgrade notes
@@ -5352,7 +5510,8 @@ Initial tagged release.
 - API gateways with routes, in-app notifications and support tickets.
 - Helm chart with a single-tenant / multi-tenant edition, an install form (`values.schema.json`), generated secrets and a Traefik ingress; a Docker Compose setup for development.
 
-[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.11...main
+[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.12...main
+[0.7.12]: https://github.com/brf-tech/runr/releases/tag/v0.7.12
 [0.7.11]: https://github.com/brf-tech/runr/releases/tag/v0.7.11
 [0.7.10]: https://github.com/brf-tech/runr/releases/tag/v0.7.10
 [0.7.9]: https://github.com/brf-tech/runr/releases/tag/v0.7.9

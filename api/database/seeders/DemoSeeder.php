@@ -2,9 +2,9 @@
 
 namespace Database\Seeders;
 
-use App\Models\ExecutorImage;
 use App\Models\KnativeRegion;
 use App\Models\User;
+use App\Services\Helpers\KnativeVersionHelper;
 use Database\Seeders\Concerns\DemoProjectsTrait;
 use Illuminate\Database\Seeder;
 
@@ -20,27 +20,23 @@ class DemoSeeder extends Seeder
             MlRuntimeSeeder::class,
         ]);
 
-        $this->seedEolRuntimes();
+        $this->seedDemoEolRuntimes();
         $region = $this->seedDemoRegion();
         $this->seedDemoProjects($region);
     }
 
-    private function seedEolRuntimes(): void
-    {
-        // Runtime past its EOL (red badge)
-        ExecutorImage::firstOrCreate(
-            ['runtime' => 'python', 'version' => '3.9'],
-            ['docker_image' => 'ghcr.io/brf-tech/runr/exec-python:3.9', 'is_default' => false, 'is_active' => true, 'eol_at' => '2025-10-07', 'sort_order' => 90],
-        );
-        // Runtime nearing its EOL — sunsetting (yellow badge)
-        ExecutorImage::firstOrCreate(
-            ['runtime' => 'nodejs', 'version' => '18'],
-            ['docker_image' => 'ghcr.io/brf-tech/runr/exec-nodejs:18', 'is_default' => false, 'is_active' => true, 'eol_at' => now()->addWeeks(8)->toDateString(), 'sort_order' => 90],
-        );
-    }
-
+    /**
+     * The demo region: no cluster behind it (is_demo), its components ready at the versions this
+     * release installs (the newest Knative it carries, on the Kubernetes minor that Knative needs).
+     */
     private function seedDemoRegion(): KnativeRegion
     {
+        $charts = array_values(KnativeVersionHelper::FALLBACK_CHART_VERSIONS);
+        usort($charts, 'version_compare');
+        $serving = (string) end($charts);
+        // every Knative minor of the fallback charts has its Kubernetes minimum (ci/check-knative-releases.sh)
+        $kubernetes = 'v1.'.KnativeVersionHelper::KNATIVE_K8S_COMPAT[(int) explode('.', $serving)[1]];
+
         return KnativeRegion::firstOrCreate(
             ['name' => 'demo-region'],
             [
@@ -63,6 +59,8 @@ class DemoSeeder extends Seeder
                 'knative_serving_status_message' => 'Knative Serving is ready.',
                 'knative_serving_namespace' => 'knative-serving',
                 'knative_serving_ingress_class' => 'traefik',
+                'knative_serving_version' => $serving,
+                'kubernetes_version' => $kubernetes,
                 // Redis
                 'redis_mode' => 'managed',
                 'redis_address' => 'redis://runr-redis-master.runr-system:6379',

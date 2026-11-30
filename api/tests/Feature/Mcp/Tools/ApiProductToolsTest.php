@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Mcp\Tools;
 
+use App\Jobs\ApplyProjectNetworkJob;
 use App\Models\ApiProduct\ApiKey;
 use App\Models\ApiProduct\ApiUsageHour;
 use App\Models\Gateway;
 use App\Models\GatewayRoute;
+use App\Services\GatewayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -125,6 +128,31 @@ class ApiProductToolsTest extends TestCase
             $this->assertToolHidden($tool, ['*'], [], $viewer);
         }
         $this->assertToolHidden('gateways_list', ['regions.view']);
+    }
+
+    /**
+     * The region did not take gateway_only: the tool passes the API's warning on, and the change is
+     * tried again (GatewayService::setGatewayOnly()).
+     */
+    public function test_a_gateway_only_change_the_region_misses_comes_with_its_warning(): void
+    {
+        Queue::fake([ApplyProjectNetworkJob::class]);
+        $this->partialMock(GatewayService::class, fn ($mock) => $mock->shouldReceive('applyGatewayOnly')->andReturn(false));
+
+        $route = $this->structured($this->callTool('gateway_route_update', ['gateway' => $this->gw->id, 'route' => '/orders', 'gateway_only' => true]));
+
+        $this->assertTrue($route['route']['gateway_only']);
+        $this->assertSame(__('api_product.route.gateway_only_not_applied'), $route['warning']);
+        Queue::assertPushed(ApplyProjectNetworkJob::class, fn (ApplyProjectNetworkJob $job) => $job->projectId === (string) $this->rt->project_id);
+    }
+
+    /** A change the region takes (the demo region: no cluster to write) comes without one. */
+    public function test_a_gateway_only_change_the_region_takes_comes_without_a_warning(): void
+    {
+        $route = $this->structured($this->callTool('gateway_route_update', ['gateway' => $this->gw->id, 'route' => '/orders', 'gateway_only' => true]));
+
+        $this->assertTrue($route['route']['gateway_only']);
+        $this->assertArrayNotHasKey('warning', $route);
     }
 
     public function test_a_route_of_another_gateway_cannot_be_named(): void

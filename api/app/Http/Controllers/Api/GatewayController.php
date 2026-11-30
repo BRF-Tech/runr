@@ -137,9 +137,10 @@ class GatewayController extends Controller
      * workload runs in; a project environment has one route, a path is used once per gateway.
      * The route's API product settings come with it, validated as on a change (`auth_mode`,
      * `jwt`, `gateway_only`): a key or JWT route reaches the region with its check in front of
-     * it, never public for a moment (docs/api-product.md#routes).
+     * it, never public for a moment (docs/api-product.md#routes). `warning`: the region did not
+     * take `gateway_only` yet; RunR tries again for about twelve minutes.
      */
-    #[OpenApiResponse(201, 'The new route, as the gateway shows it', type: 'array{data: GatewayRouteResource}')]
+    #[OpenApiResponse(201, 'The new route, as the gateway shows it; warning: what the region did not take yet', type: 'array{warning?: string, data: GatewayRouteResource}')]
     public function addRoute(Request $request, Gateway $gateway): JsonResponse
     {
         $data = $request->validate([
@@ -181,16 +182,17 @@ class GatewayController extends Controller
             $environment,
             $settings,
         );
-        if ($route->gateway_only) {
-            $this->gatewayService->applyGatewayOnly($route, true);
-        }
+        // a region that does not take it is tried again; the answer says so
+        $warning = $route->gateway_only ? $this->gatewayService->setGatewayOnly($route, true) : null;
 
         // endpoint_type is the project's own workload's (production's) endpoint
         if ($environment === null) {
             $project->update(['endpoint_type' => 'gateway']);
         }
 
-        return (new GatewayRouteResource($route->load('project')))->response()->setStatusCode(201);
+        return (new GatewayRouteResource($route->load('project')))
+            ->additional(array_filter(['warning' => $warning]))
+            ->response()->setStatusCode(201);
     }
 
     /**
@@ -200,8 +202,10 @@ class GatewayController extends Controller
      * `auth_mode` public | key | jwt, `jwt` {jwks_url, issuer, audience, subject_claim,
      * require_consumer} for jwt, `gateway_only` (the own URL of the workload the route leads to —
      * the project's, or an environment's — stops serving). A path another route of the gateway
-     * has is refused (422).
+     * has is refused (422). `warning`: the region did not take the change of `gateway_only` yet;
+     * RunR tries again for about twelve minutes.
      */
+    #[OpenApiResponse(200, 'The route after the change; warning: what the region did not take yet', type: 'array{warning?: string, data: GatewayRouteResource}')]
     public function updateRoute(Request $request, Gateway $gateway, GatewayRoute $route): GatewayRouteResource
     {
         abort_unless((string) $route->gateway_id === (string) $gateway->id, 404);
@@ -235,14 +239,18 @@ class GatewayController extends Controller
 
         $changesVisibility = $gatewayOnly !== null && $gatewayOnly !== (bool) $route->gateway_only;
         $route = $this->gatewayService->updateRoute($route, $data);
-        if ($changesVisibility) {
-            $this->gatewayService->applyGatewayOnly($route, (bool) $gatewayOnly);
-        }
+        // a region that does not take it is tried again; the answer says so
+        $warning = $changesVisibility ? $this->gatewayService->setGatewayOnly($route, (bool) $gatewayOnly) : null;
 
-        return new GatewayRouteResource($route->load('project'));
+        return (new GatewayRouteResource($route->load('project')))->additional(array_filter(['warning' => $warning]));
     }
 
-    /** Remove a route from the gateway */
+    /**
+     * Remove a route from the gateway
+     *
+     * A gateway-only route's workload serves its own URL again; a region that does not take that
+     * is tried again for about twelve minutes (the next deploy applies it too).
+     */
     public function removeRoute(Gateway $gateway, GatewayRoute $route): JsonResponse
     {
         abort_unless((string) $route->gateway_id === (string) $gateway->id, 404);

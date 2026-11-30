@@ -349,12 +349,33 @@ source.
 `gateway_only: true` on a route makes the project's Knative Service cluster-local, so its own
 address `https://<slug>.<function domain>` stops serving and callers cannot get around the route's
 keys. The gateway still reaches the project. A project with custom domains cannot be made gateway-only
-(the domains would get around it), and a gateway-only project cannot get a custom domain. Removing
-the route opens the project's own address again.
+(the domains would get around it), and a gateway-only project cannot get a custom domain or a
+[load test](load-test.md#abuse-guard), which targets the own address. Removing the route, or
+`gateway_only: false`, opens the project's own address again at once, as its next deploy would: a
+project with an enabled `http` or `workflow` trigger (in any position of its
+[trigger list](triggers.md#what-a-project-runs)) is public again, while one whose triggers serve no
+HTTP, or in [access mode](internal-network.md#access-modes) internal, stays cluster-local.
+
+The own address stays closed while the route is gateway-only, whatever else changes: a new
+[access mode](internal-network.md#access-modes), a caller added to or removed from the project's
+[allow list](internal-network.md), a caller renamed or deleted, and every deploy. In access mode
+`allowlist` the allow-listed addresses lose the own address too (its allowlist route goes); they
+reach the project through the gateway, which checks their address first.
+
+RunR writes the change to the running Service at once. When the region does not take it (its API
+server unreachable, a refused write, a failed read of the Service), the change is saved and tried
+again from what RunR stores, eight times over about twelve minutes, and the answer of `POST` or
+`PATCH …/routes` carries a `warning` that says so (the console shows it instead of "saved", the
+MCP tools pass it on). Until a try reaches the region the own address keeps serving as it did
+before the change; a deploy of the project applies it too. `php artisan region:reconcile` (the
+region Job of every upgrade, step `gateway-routes`) closes the own address of every gateway-only
+workload that still serves it, as releases before 0.7.12 could leave it after a change of the
+project's network ([upgrade.md](upgrade.md#0711--0712)).
 
 On a route to an environment it does the same to the environment's Service: its own address
-`https://<slug>-<name>.<function domain>` stops serving, production's address does not change, and
-the environment's custom domains are what keep it from becoming gateway-only.
+`https://<slug>-<name>.<function domain>` stops serving (the environment's `default_url` is `null`
+meanwhile, see [environments](environments.md#gateway-routes)), production's address does not
+change, and the environment's custom domains are what keep it from becoming gateway-only.
 
 ## Custom domain
 

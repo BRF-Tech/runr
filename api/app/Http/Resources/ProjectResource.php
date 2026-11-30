@@ -17,6 +17,7 @@ use App\Services\Rollouts\DeployStrategy;
 use App\Services\Runtimes\Patches\RuntimePatches;
 use App\Services\Runtimes\RuntimeLifecycle;
 use App\Services\Runtimes\RuntimeRegistry;
+use App\Support\Projects\PublicEndpoint;
 use App\Support\Rbac\EnvVisibility;
 use App\Support\Rbac\Rbac;
 use App\Triggers\TriggerPresenter;
@@ -242,18 +243,9 @@ class ProjectResource extends JsonResource
 
     private function resolveEndpointUrl(): ?string
     {
-        $triggerType = match ($this->service_type) {
-            'xaas' => $this->resource->xaasConfig?->trigger_type,
-            'faas' => $this->resource->faasConfig?->trigger_type,
-            'caas' => $this->resource->containerConfig?->trigger_type,
-            'aaas' => $this->resource->aaasConfig?->trigger_type,
-            'agentflow' => $this->resource->agentFlowConfig?->trigger_type,
-            'maas' => 'http',
-            default => null,
-        };
-
-        // queue / schedule trigger, or access mode internal: no public URL
-        if ($triggerType !== 'http' || $this->resource->accessMode() === Project::ACCESS_INTERNAL) {
+        // No public URL of its own (PublicEndpoint, the rule of environments and custom domains
+        // too): no Knative Service, no enabled HTTP trigger (schedule / queue …), access mode internal
+        if (! PublicEndpoint::has($this->resource)) {
             return null;
         }
 

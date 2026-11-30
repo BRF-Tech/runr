@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\ApplyProjectNetworkJob;
 use App\Models\Gateway;
 use App\Models\GatewayRoute;
 use App\Models\KnativeRegion;
@@ -15,6 +16,8 @@ use App\Services\Concerns\GatewayManifestTrait;
 use App\Services\Environments\DeployTarget;
 use App\Services\Environments\EnvironmentScope;
 use App\Services\GlobalProjects\GlobalProjectService;
+use App\Services\InternalNetwork\InternalNetworkManifests;
+use App\Services\InternalNetwork\InternalNetworkService;
 use App\Services\Manifests\GatewayAuthManifests;
 use App\Support\SchemaColumns;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -217,14 +220,18 @@ class GatewayService
         return $gateway->fresh();
     }
 
-    public function removeRoute(GatewayRoute $route): void
+    /**
+     * @return string|null the warning of the answer: the region did not take the own URL serving
+     *                     again (tried again once the route is gone, as setGatewayOnly() does)
+     */
+    public function removeRoute(GatewayRoute $route): ?string
     {
         $gateway = $route->gateway;
-        if ($route->gateway_only) {
-            // the project's own URL serves again
-            $this->applyGatewayOnly($route, false);
-        }
+        // the project's own URL serves again
+        $missed = $route->gateway_only && ! $this->applyGatewayOnly($route, false);
         $route->delete();
+        // the retry reads the routes from the database: only once this one is gone
+        $warning = $missed ? $this->retryGatewayOnly($route) : null;
 
         $this->syncToCluster($gateway->fresh(['routes.project']));
 
@@ -237,6 +244,33 @@ class GatewayService
                 Log::warning('Gateway route Middleware not removed', ['route' => $route->id, 'error' => $e->getMessage()]);
             }
         }
+
+        return $warning;
+    }
+
+    /**
+     * applyGatewayOnly() of a change that is stored ($route as it is now), and when the region
+     * does not take it, a retry: ApplyProjectNetworkJob writes the visibility label and the
+     * allowlist routes of the public host of the project's workloads (its own and its
+     * environments') from the database, by the same rule (InternalNetworkService::apply()). Without
+     * it the own address stayed open (on) or closed (off) until the project's next deploy: open,
+     * callers got around the route's keys.
+     *
+     * @return string|null the warning of the answer when the region did not take it; null when it did
+     */
+    public function setGatewayOnly(GatewayRoute $route, bool $on): ?string
+    {
+        return $this->applyGatewayOnly($route, $on) ? null : $this->retryGatewayOnly($route);
+    }
+
+    /** The retry of a gateway-only write the region missed (setGatewayOnly()), and what the answer says. */
+    private function retryGatewayOnly(GatewayRoute $route): string
+    {
+        // project_id: the project, also for a route to one of its environments (apply() writes both)
+        ApplyProjectNetworkJob::dispatch((string) $route->project_id)
+            ->delay(now()->addSeconds(ApplyProjectNetworkJob::FIRST_TRY_SECONDS));
+
+        return __('api_product.route.gateway_only_not_applied');
     }
 
     /**
@@ -246,8 +280,13 @@ class GatewayService
      * this patches the running Service right away. Gateway routes reach a cluster-local Service on
      * the region Traefik's private entrypoint. A route to an environment does it to the
      * environment's Service <workload> in its region: its own URL stops serving, production's stays.
+     * Off again, the Service gets the visibility every deploy renders: public, unless it is
+     * cluster-local anyway. In access mode allowlist the allowlist route of the public host follows
+     * (it reaches the Service past its label: on, the allow-listed addresses lose the own address
+     * too). Both from the one rule, InternalNetworkService::clusterLocal().
      *
-     * @return bool false when the region could not be updated (the next deploy applies it)
+     * @return bool false when the region could not be updated: read, patched or reached
+     *              (setGatewayOnly() tries it again)
      */
     public function applyGatewayOnly(GatewayRoute $route, bool $on): bool
     {
@@ -259,21 +298,40 @@ class GatewayService
         if (! $region || ! $region->kubeconfig || $region->is_demo) {
             return true;
         }
-        // a queue-triggered Service is cluster-local anyway
-        if (! $on && app(ProjectDomainService::class)->triggerType($project) === 'queue') {
+        // the rule of the deploy (KnativeManifestTrait) with the route as it is being set (one on its
+        // way out is still stored): a Service no trigger serves HTTP to (the event gateway calls it
+        // inside the cluster), or in access mode internal, stays cluster-local when the route is no
+        // longer gateway-only — from the project's enabled triggers, not its config's first one (an
+        // HTTP trigger behind a queue trigger serves)
+        $network = app(InternalNetworkService::class);
+        $local = $network->clusterLocal($project, null, $on);
+        if (! $on && $local) {
             return true;
         }
 
         try {
             $k8s = new KubernetesClient($region->kubeconfig);
             $namespace = $region->project_namespace ?? $region->name;
-            if (! $k8s->getResourceStatus('serving.knative.dev/v1', 'Service', $project->slug, $namespace)) {
+            // a 404 only: a read that failed is no missing Service, the change is tried again
+            if (! $k8s->getResourceOrFail('serving.knative.dev/v1', 'Service', $project->slug, $namespace)) {
                 return true; // not deployed: the first deploy renders it
             }
+            $allowlist = $project->accessMode() === Project::ACCESS_ALLOWLIST;
 
-            return $k8s->mergePatch('serving.knative.dev/v1', 'Service', $project->slug, $namespace, [
-                'metadata' => ['labels' => ['networking.knative.dev/visibility' => $on ? 'cluster-local' : null]],
+            // off: the allowlist route of the public host first, so the public route the label gives
+            // back never serves the host without its ipAllowList
+            if ($allowlist && ! $local) {
+                $network->applyAccessRoutes($project, $k8s, false);
+            }
+            $patched = $k8s->mergePatch('serving.knative.dev/v1', 'Service', $project->slug, $namespace, [
+                'metadata' => ['labels' => [InternalNetworkManifests::VISIBILITY_LABEL => InternalNetworkService::visibility($local)]],
             ]);
+            // on: the allow-listed addresses lose the own address too, once the label closed it for everyone
+            if ($patched && $allowlist && $local) {
+                $network->applyAccessRoutes($project, $k8s, true);
+            }
+
+            return $patched;
         } catch (\Throwable $e) {
             Log::warning('Gateway-only visibility not applied', ['route' => $route->id, 'error' => $e->getMessage()]);
 

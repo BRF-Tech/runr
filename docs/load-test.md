@@ -39,8 +39,14 @@ The installation can lower the largest choices (`observability.loadTest.maxUsers
   `daily_limit_reached`). In a multi-tenant install every organization counts its own tests.
 - **A pod quota per region** (`observability.loadTest.maxConcurrentPerRegion`, default 5): the
   ResourceQuota of the load-test namespace. A test that does not get a pod within a minute fails.
-- The project must be HTTP-triggered, deployed (an active deployment) and not stopped; its region
-  must have a cluster connection, be active and not moving.
+- The project's own URL must serve: the rule of its `endpoint_url` and its custom domains — an
+  enabled `http` trigger (also behind another trigger, such as a queue trigger listed first; 422
+  `not_http` for a schedule or queue project), access mode not internal (422 `internal_only`) and
+  no gateway route "only through the gateway" (422 `gateway_only`). The region's ingress has no
+  route for such a project's host, so a test could only collect 404s; `targets` is empty then and
+  the console shows the Load test tab only for projects with a public URL.
+- The project must be deployed (an active deployment) and not stopped; its region must have a
+  cluster connection, be active and not moving.
 
 ## How it runs
 
@@ -121,7 +127,7 @@ results (a script error, a pod that could not start) fails with the end of k6's 
 |--------|--------|-|
 | 403 | `load_tests_disabled` | `observability.loadTest.enabled` is off |
 | 409 | `load_test_running` (`load_test_id`), `project_stopped`, `region_unavailable`, `ingress_missing` | |
-| 422 | `not_http`, `not_deployed`, `host_not_allowed` (`errors.host`), validation errors | |
+| 422 | `not_http`, `internal_only`, `gateway_only` (the project's own URL does not serve: [Abuse guard](#abuse-guard)), `not_deployed`, `host_not_allowed` (`errors.host`), validation errors | |
 | 429 | `daily_limit_reached` (`daily_limit`) | |
 
 ## Permissions

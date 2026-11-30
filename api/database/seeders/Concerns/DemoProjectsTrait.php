@@ -4,6 +4,7 @@ namespace Database\Seeders\Concerns;
 
 use App\Models\Deployment;
 use App\Models\DeploymentRollout;
+use App\Models\ExecutorImage;
 use App\Models\KnativeRegion;
 use App\Models\Project;
 use App\Models\Version;
@@ -19,12 +20,126 @@ use Illuminate\Support\Carbon;
  * The demo projects of the install (DemoSeeder) and of an organization (the Tenancy module's
  * SeedTenantDemoJob): eleven projects of every type and trigger, each with four versions and a
  * deployment history a visitor can walk through: earlier deployments that were replaced, one
- * that failed, a rollback and a canary rollout. The demo region has no cluster (is_demo): the
- * history is written as it would have happened, nothing runs.
+ * that failed, a rollback and a canary rollout, and a metrics history (DemoMetricsTrait). The demo
+ * region has no cluster (is_demo): the history is written as it would have happened, nothing runs.
+ *
+ * Everything is current at the time of the seeding (the public demo is seeded again every night):
+ * the runtimes are the versions of the catalog the installation synced (executor:sync), the two
+ * end-of-life cards show runtimes with their real end of life, and the history ends in the hours
+ * before the seeding.
  */
 trait DemoProjectsTrait
 {
+    use DemoMetricsTrait;
     use DemoVersionsTrait;
+
+    /** A project card turns yellow this many weeks before its runtime's end of life (ProjectCard.vue). */
+    private const DEMO_SUNSET_WEEKS = 13;
+
+    /**
+     * The version a sample runs when the catalog has no active version of its runtime (an
+     * installation that has not synced its runtimes, the tests): the defaults of the release.
+     */
+    private const DEMO_FALLBACK_VERSIONS = ['python' => '3.14', 'nodejs' => '24.14', 'php' => '8.5'];
+
+    /** The red card's runtime: Python 3.9 reached its end of life on 31 October 2025. */
+    private const DEMO_EOL_RUNTIME = ['runtime' => 'python', 'version' => '3.9', 'eol_at' => '2025-10-31'];
+
+    /**
+     * The yellow card's runtime when the catalog has no version with an end of life ahead:
+     * Node.js 22 reaches its end of life on 30 April 2027.
+     */
+    private const DEMO_SUNSET_FALLBACK = ['runtime' => 'nodejs', 'version' => '22', 'eol_at' => '2027-04-30'];
+
+    private const DEMO_RUNTIME_NAMES = ['python' => 'Python', 'nodejs' => 'Node.js', 'php' => 'PHP'];
+
+    /** The sort order of the catalog entries the demo writes (after the catalog's own versions). */
+    private const DEMO_EOL_SORT_ORDER = 90;
+
+    /** The runtime of the red card, with its real end of life, as a catalog entry. */
+    protected function seedDemoEolRuntimes(): void
+    {
+        $eol = self::DEMO_EOL_RUNTIME;
+        ExecutorImage::firstOrCreate(
+            ['runtime' => $eol['runtime'], 'version' => $eol['version']],
+            ['docker_image' => "ghcr.io/brf-tech/runr/exec-{$eol['runtime']}:{$eol['version']}", 'is_default' => false, 'is_active' => true, 'eol_at' => $eol['eol_at'], 'sort_order' => self::DEMO_EOL_SORT_ORDER],
+        );
+    }
+
+    /**
+     * The active versions of a runtime that have not reached their end, newest first (the
+     * catalog's default first); the release's default when the catalog has none. The end-of-life
+     * entries the demo writes itself (sort order DEMO_EOL_SORT_ORDER) are not the catalog's.
+     *
+     * @return list<string>
+     */
+    protected function demoRuntimeVersions(string $runtime): array
+    {
+        $versions = ExecutorImage::query()
+            ->where('runtime', $runtime)
+            ->where('is_active', true)
+            ->where('sort_order', '<', self::DEMO_EOL_SORT_ORDER)
+            ->get()
+            ->reject(fn (ExecutorImage $image) => $image->hasEnded())
+            ->sortBy([['is_default', 'desc'], ['sort_order', 'desc']])
+            ->pluck('version')
+            ->values()
+            ->all();
+
+        return $versions !== [] ? $versions : [self::DEMO_FALLBACK_VERSIONS[$runtime]];
+    }
+
+    /** The runtime's newest version but $older ones (the oldest there is when it has fewer). */
+    protected function demoRuntimeVersion(string $runtime, int $older = 0): string
+    {
+        $versions = $this->demoRuntimeVersions($runtime);
+
+        return $versions[min($older, count($versions) - 1)];
+    }
+
+    /**
+     * The yellow card's runtime: of the runtimes the samples have code for, the active version
+     * whose end of life (or sunset) comes first and is still ahead; when the catalog has none,
+     * DEMO_SUNSET_FALLBACK as a catalog entry. An end of life the demo wrote itself (an earlier
+     * release wrote one weeks after its seeding) never counts.
+     */
+    protected function demoSunsettingRuntime(): ExecutorImage
+    {
+        $first = ExecutorImage::query()
+            ->whereIn('runtime', array_keys(self::DEMO_RUNTIME_NAMES))
+            ->where('is_active', true)
+            ->where('sort_order', '<', self::DEMO_EOL_SORT_ORDER)
+            ->where(fn ($q) => $q->whereNotNull('eol_at')->orWhereNotNull('sunset_at'))
+            ->get()
+            ->reject(fn (ExecutorImage $image) => $image->hasEnded())
+            ->sortBy(fn (ExecutorImage $image) => $image->endsAt()->getTimestamp())
+            ->first();
+        if ($first) {
+            return $first;
+        }
+
+        $fallback = self::DEMO_SUNSET_FALLBACK;
+
+        return ExecutorImage::firstOrCreate(
+            ['runtime' => $fallback['runtime'], 'version' => $fallback['version']],
+            ['docker_image' => "ghcr.io/brf-tech/runr/exec-{$fallback['runtime']}:{$fallback['version']}", 'is_default' => false, 'is_active' => true, 'eol_at' => $fallback['eol_at'], 'sort_order' => self::DEMO_EOL_SORT_ORDER],
+        );
+    }
+
+    /** The yellow card's description: what its runtime's end of life does to the card, as of now. */
+    private function demoSunsettingDescription(ExecutorImage $image): string
+    {
+        $runtime = (self::DEMO_RUNTIME_NAMES[$image->runtime] ?? $image->runtime).' '.$image->version;
+        $ends = $image->endsAt();
+        $date = $ends->format('j F Y');
+        $weeks = self::DEMO_SUNSET_WEEKS;
+
+        return match (true) {
+            $ends->isPast() => "{$runtime} function. The runtime reached its end of life on {$date}, so the card is red.",
+            $ends->lte(now()->addWeeks($weeks)) => "{$runtime} function. The runtime reaches its end of life on {$date}, in less than {$weeks} weeks, so the card is yellow: move it to a newer version before then.",
+            default => "{$runtime} function. The runtime reaches its end of life on {$date}; the card turns yellow {$weeks} weeks before.",
+        };
+    }
 
     /**
      * ProjectService::create() data without the region and the creator. `story` is the deployment
@@ -34,12 +149,17 @@ trait DemoProjectsTrait
      */
     protected function demoProjectSamples(): array
     {
+        $python = $this->demoRuntimeVersion('python');
+        $node = $this->demoRuntimeVersion('nodejs');
+        $eol = self::DEMO_EOL_RUNTIME;
+        $sunsetting = $this->demoSunsettingRuntime();
+
         return [
             [
                 'name' => 'demo-xaas-http',
                 'service_type' => 'xaas',
                 'runtime' => 'python',
-                'runtime_version' => '3.12',
+                'runtime_version' => $python,
                 'description' => 'Python HTTP function that answers with a JSON greeting. Its last release was rolled back to the version before.',
                 'config' => ['trigger_type' => 'http', 'memory_mb' => 256, 'timeout_seconds' => 30],
                 'story' => 'rollback',
@@ -48,7 +168,7 @@ trait DemoProjectsTrait
                 'name' => 'demo-xaas-schedule',
                 'service_type' => 'xaas',
                 'runtime' => 'python',
-                'runtime_version' => '3.12',
+                'runtime_version' => $python,
                 'description' => 'Python function that runs at the top of every hour, a starting point for reports and clean-up jobs.',
                 'config' => ['trigger_type' => 'schedule', 'schedule' => '0 * * * *', 'memory_mb' => 256, 'timeout_seconds' => 30],
                 'story' => 'steady',
@@ -57,7 +177,7 @@ trait DemoProjectsTrait
                 'name' => 'demo-faas-http',
                 'service_type' => 'faas',
                 'runtime' => 'nodejs',
-                'runtime_version' => '22',
+                'runtime_version' => $node,
                 'description' => 'Node.js HTTP function with its dependencies in package.json. New versions roll out as a canary release.',
                 'config' => ['handler' => 'main.handler', 'trigger_type' => 'http', 'cpu' => '250m', 'memory_mb' => 256, 'timeout_seconds' => 30],
                 'story' => 'canary',
@@ -66,7 +186,7 @@ trait DemoProjectsTrait
                 'name' => 'demo-faas-schedule',
                 'service_type' => 'faas',
                 'runtime' => 'nodejs',
-                'runtime_version' => '22',
+                'runtime_version' => $node,
                 'description' => 'Node.js function that runs every 15 minutes on a cron schedule.',
                 'config' => ['handler' => 'main.handler', 'trigger_type' => 'schedule', 'schedule' => '*/15 * * * *', 'cpu' => '250m', 'memory_mb' => 256, 'timeout_seconds' => 30],
                 'story' => 'steady',
@@ -89,7 +209,7 @@ trait DemoProjectsTrait
                 'name' => 'demo-xaas-queue',
                 'service_type' => 'xaas',
                 'runtime' => 'python',
-                'runtime_version' => '3.12',
+                'runtime_version' => $python,
                 'description' => 'Python consumer of the order-events queue: one invocation per message.',
                 'config' => ['trigger_type' => 'queue', 'queue_stream' => 'order-events', 'memory_mb' => 256, 'timeout_seconds' => 30],
                 'story' => 'steady',
@@ -98,7 +218,7 @@ trait DemoProjectsTrait
                 'name' => 'demo-faas-queue',
                 'service_type' => 'faas',
                 'runtime' => 'nodejs',
-                'runtime_version' => '20',
+                'runtime_version' => $this->demoRuntimeVersion('nodejs', 1),
                 'description' => 'Node.js consumer of the payment-events queue.',
                 'config' => ['handler' => 'main.handler', 'trigger_type' => 'queue', 'queue_stream' => 'payment-events', 'cpu' => '250m', 'memory_mb' => 256, 'timeout_seconds' => 30],
                 'story' => 'failed',
@@ -114,19 +234,19 @@ trait DemoProjectsTrait
             [
                 'name' => 'demo-xaas-eol',
                 'service_type' => 'xaas',
-                'runtime' => 'python',
-                'runtime_version' => '3.9',
-                'description' => 'Python 3.9 function. The runtime is past its end of life, so the card is red: move it to a newer version.',
+                'runtime' => $eol['runtime'],
+                'runtime_version' => $eol['version'],
+                'description' => 'Python 3.9 function. The runtime reached its end of life on 31 October 2025, so the card is red: move it to a newer version.',
                 'config' => ['trigger_type' => 'http', 'memory_mb' => 256, 'timeout_seconds' => 30],
                 'story' => 'steady',
             ],
-            // Project nearing its EOL (yellow card)
+            // Project nearing its EOL (yellow card): the catalog's version that ends first
             [
                 'name' => 'demo-faas-sunsetting',
                 'service_type' => 'faas',
-                'runtime' => 'nodejs',
-                'runtime_version' => '18',
-                'description' => 'Node.js 18 function. The runtime reaches its end of life in a few weeks, so the card is yellow.',
+                'runtime' => $sunsetting->runtime,
+                'runtime_version' => $sunsetting->version,
+                'description' => $this->demoSunsettingDescription($sunsetting),
                 'config' => ['handler' => 'main.handler', 'trigger_type' => 'http', 'cpu' => '250m', 'memory_mb' => 256, 'timeout_seconds' => 30],
                 'story' => 'steady',
             ],
@@ -169,13 +289,25 @@ trait DemoProjectsTrait
     }
 
     /**
-     * The project's deployment history, spread over the last twelve days (a little later for each
-     * project, so the lists do not show the same minutes). Every version is deployed in turn and
-     * replaces the one before; the newest one serves (status active). The story adds:
+     * When each version was saved, in hours before the newest one: the history spans the twelve
+     * days before the seeding and its newest version went out a few hours before it.
+     */
+    private const DEMO_VERSION_HOURS_BEFORE_NEWEST = [276, 168, 60, 0];
+
+    /** The rollback of the rollback story: this long after the newest version went out. */
+    private const DEMO_ROLLBACK_AFTER_MINUTES = 90;
+
+    /**
+     * The project's deployment history over the twelve days before the seeding, ending a few hours
+     * before it (a little later for each project, so the lists do not show the same minutes; the
+     * last event of every story is in the past). Every version is deployed in turn and replaces
+     * the one before; the newest one serves (status active). The story adds:
      *
      *   failed    the third version failed to start; the fourth one fixed it
      *   rollback  the fourth version was rolled back to the third, with the config it ran with
      *   canary    the fourth version rolled out as a canary (10 % → 50 % → 100 %), promoted
+     *
+     * Then the project's metrics history (DemoMetricsTrait), from its first deployment on.
      */
     protected function seedDemoDeployments(Project $project, KnativeRegion $region, string $username, string $story, int $index = 0): void
     {
@@ -184,13 +316,18 @@ trait DemoProjectsTrait
             return;
         }
 
-        $start = now()->subDays(12)->addMinutes($index * 47)->startOfMinute();
+        // The newest version six hours before the seeding, 23 minutes later for each project: the
+        // first sample's (index 10) 2 h 10 min before it, and its rollback (deployed 12 minutes
+        // after the version, rolled back 90 minutes later) half an hour before it
+        $newestAt = now()->subHours(6)->addMinutes($index * 23)->startOfMinute();
+        $hours = self::DEMO_VERSION_HOURS_BEFORE_NEWEST;
+        $start = $newestAt->copy()->subHours($hours[0]);
         $this->backdate($project, $start->copy()->subHour());
 
         $deployments = [];
         $previous = null;
         foreach ($versions as $i => $version) {
-            $versionAt = $start->copy()->addHours((int) round($i * 2.6 * 24));
+            $versionAt = $newestAt->copy()->subHours($hours[min($i, count($hours) - 1)]);
             $this->backdate($version, $versionAt);
 
             $deployedAt = $versionAt->copy()->addMinutes(12);
@@ -208,7 +345,7 @@ trait DemoProjectsTrait
         }
 
         if ($story === 'rollback' && isset($deployments[3], $deployments[4])) {
-            $rolledBackAt = $deployments[4]->created_at->copy()->addHours(5);
+            $rolledBackAt = $deployments[4]->created_at->copy()->addMinutes(self::DEMO_ROLLBACK_AFTER_MINUTES);
             $previous?->forceFill(['status' => 'shut_down', 'ended_at' => $rolledBackAt->copy()->addMinute(), 'updated_at' => $rolledBackAt->copy()->addMinute()])->saveQuietly();
             $this->demoDeployment($project, $deployments[3]->version, $username, $rolledBackAt, 'active', [
                 'config_source' => Deployment::CONFIG_RESTORED,
@@ -218,6 +355,8 @@ trait DemoProjectsTrait
         if ($story === 'canary' && isset($deployments[3], $deployments[4])) {
             $this->demoCanary($project, $region, $deployments[4], $deployments[3], $username);
         }
+
+        $this->seedDemoMetrics($project, $region);
     }
 
     /** A deployment as a deploy to the demo region leaves it (KnativeDeployService: ready at once). */

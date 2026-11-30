@@ -91,7 +91,7 @@ class GatewayRouteAdd extends Tool
 
         $route = (array) $result->data();
 
-        return ToolResult::ok(['route' => [
+        return ToolResult::ok(self::compact(['route' => [
             'id' => $route['id'] ?? null,
             'path' => $route['path'] ?? $body['path'],
             'project' => $route['project']['name'] ?? null,
@@ -99,6 +99,9 @@ class GatewayRouteAdd extends Tool
             'url' => $route['url'] ?? null,
             'auth_mode' => $route['auth_mode'] ?? null,
             'gateway_only' => $route['gateway_only'] ?? null,
-        ]], sprintf('Route %s added (%s)%s.', $route['path'] ?? $body['path'], $route['auth_mode'] ?? 'public', isset($route['url']) ? ': '.$route['url'] : ''));
+        ],
+            // the region did not take gateway_only yet (RunR tries again)
+            'warning' => $result->get('warning'),
+        ]), sprintf('Route %s added (%s)%s.', $route['path'] ?? $body['path'], $route['auth_mode'] ?? 'public', isset($route['url']) ? ': '.$route['url'] : ''));
     }
 }

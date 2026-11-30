@@ -14,6 +14,7 @@ use App\Services\Helpers\RegionCapacity;
 use App\Services\Helpers\RegionDomains;
 use App\Services\Helpers\ResourceReservation;
 use App\Services\Kubeconfigs\TenantKubeconfigs;
+use App\Services\ProjectDomainService;
 use App\Services\RegionReconcile\ReconcileRecord;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -40,6 +41,10 @@ class KnativeRegionResource extends JsonResource
             'region_mode' => $this->region_mode ?? 'managed',
             'region_status' => $this->region_status ?? 'active',
             'region_demo_status' => $this->region_demo_status,
+            // A demo region's function domain: its projects' URLs (<slug>.<domain>, the rollouts'
+            // and environments' hosts) are names nothing serves, and the console shows its demo
+            // screen for a link there instead of opening it. Null for any other region.
+            'demo_domain' => $this->is_demo ? app(ProjectDomainService::class)->functionDomain($this->resource) : null,
             // the projects of this context there (tenant context: the tenant's projects table)
             'project_count' => $this->projectCount(),
             // GPU products / capacity for the project GPU fields (docs/ai.md)

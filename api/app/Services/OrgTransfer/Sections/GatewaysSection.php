@@ -160,10 +160,9 @@ class GatewaysSection implements TransferSection
                     if (! empty($route['strip_prefix'])) {
                         $created = $this->gateways->updateRoute($created, ['strip_prefix' => true]);
                     }
-                    if ($created->gateway_only) {
-                        $this->gateways->applyGatewayOnly($created, true);
-                    }
-                    $context->record('gateway_route', $key, "{$target->subdomain}{$created->path}", 'created', (string) $created->id);
+                    // a region that does not take it is tried again; the import's report says so
+                    $warning = $created->gateway_only ? $this->gateways->setGatewayOnly($created, true) : null;
+                    $context->record('gateway_route', $key, "{$target->subdomain}{$created->path}", 'created', (string) $created->id, $warning);
                 } catch (\Throwable $e) {
                     $context->record('gateway_route', $key, (string) ($route['path'] ?? ''), 'failed', null, $e->getMessage());
                 }

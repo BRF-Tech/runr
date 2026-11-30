@@ -248,7 +248,10 @@ caller pod ──► Traefik, entry point internal ──► ForwardAuth runr-in
   IngressRoutes `runr-access-<service>` (web) and `runr-access-<service>-tls` (websecure) above
   Knative's own route of the public host; custom domains and gateway routes of the project get the
   same Middleware first. **internal** labels the Knative Service
-  `networking.knative.dev/visibility: cluster-local`.
+  `networking.knative.dev/visibility: cluster-local`, and so does a gateway route
+  [only through the gateway](api-product.md#only-through-the-gateway): then the two IngressRoutes
+  of the public host go too (the gateway route keeps the Middleware). The deploy and every change
+  of the access mode or the allow list write the label and these routes by the same rule.
 
 The authz answers every internal call: with both replicas down, the private entry point answers
 `500` until one is back. The calls of the public routes do not pass it.

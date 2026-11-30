@@ -9,6 +9,7 @@ use App\Services\Bindings\BindingEnv;
 use App\Services\Contracts\KnativeConstants;
 use App\Services\Environments\EnvironmentManifests;
 use App\Services\InternalNetwork\InternalNetwork;
+use App\Services\InternalNetwork\InternalNetworkManifests;
 use App\Services\InternalNetwork\InternalNetworkService;
 use App\Services\Manifests\ContainerManifests;
 use App\Services\Manifests\KnativeManifests;
@@ -216,9 +217,11 @@ trait KnativeManifestTrait
         // through the event gateway, inside the cluster. Access mode internal: no public route
         // either (docs/internal-network.md). "Only through the gateway" (docs/api-product.md): the
         // gateway route reaches the workload, its own URL does not — the project's own route for
-        // its workload, an environment's own route for the environment's (docs/environments.md)
-        if ($network->clusterLocal($project, $plan) || $project->gatewayRoute?->gateway_only) {
-            $labels['networking.knative.dev/visibility'] = 'cluster-local';
+        // its workload, an environment's own route for the environment's (docs/environments.md).
+        // One rule, InternalNetworkService::clusterLocal(): every change of a running Service's
+        // label writes the same
+        if ($network->clusterLocal($project, $plan)) {
+            $labels[InternalNetworkManifests::VISIBILITY_LABEL] = InternalNetworkService::visibility(true);
         }
 
         return KnativeManifests::service(

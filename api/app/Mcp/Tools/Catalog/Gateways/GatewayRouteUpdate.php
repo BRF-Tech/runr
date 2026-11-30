@@ -88,12 +88,15 @@ class GatewayRouteUpdate extends Tool
 
         $updated = (array) $result->data();
 
-        return ToolResult::ok(['route' => [
+        return ToolResult::ok(self::compact(['route' => [
             'id' => $updated['id'] ?? $route['id'],
             'path' => $updated['path'] ?? $route['path'],
             'url' => $updated['url'] ?? $route['url'] ?? null,
             'auth_mode' => $updated['auth_mode'] ?? null,
             'gateway_only' => $updated['gateway_only'] ?? null,
-        ]], sprintf('Route %s: %s.', $route['path'] ?? $route['id'], $updated['auth_mode'] ?? 'updated'));
+        ],
+            // the region did not take gateway_only yet (RunR tries again)
+            'warning' => $result->get('warning'),
+        ]), sprintf('Route %s: %s.', $route['path'] ?? $route['id'], $updated['auth_mode'] ?? 'updated'));
     }
 }

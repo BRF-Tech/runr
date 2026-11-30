@@ -2,15 +2,22 @@
 
 namespace Tests\Feature\ApiProduct;
 
+use App\Jobs\ApplyProjectNetworkJob;
 use App\Models\ApiProduct\GatewayAuthScope;
+use App\Models\ContainerConfig;
 use App\Models\Gateway;
 use App\Models\GatewayRoute;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\ApiProduct\GatewayAuthToken;
+use App\Services\InternalNetwork\InternalNetworkService;
+use App\Triggers\ProjectTriggers;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\ActsWithRoles;
+use Tests\Concerns\BuildsTriggerFixtures;
 use Tests\Feature\ApiProduct\Concerns\BuildsGateways;
 use Tests\TestCase;
 
@@ -23,7 +30,7 @@ use Tests\TestCase;
  */
 class GatewayRouteAuthTest extends TestCase
 {
-    use ActsWithRoles, BuildsGateways, RefreshDatabase;
+    use ActsWithRoles, BuildsGateways, BuildsTriggerFixtures, RefreshDatabase;
 
     private User $owner;
 
@@ -184,6 +191,148 @@ class GatewayRouteAuthTest extends TestCase
 
         $patch = $this->k8sCall('PATCH', "/apis/serving.knative.dev/v1/namespaces/fn/services/{$this->proj->slug}");
         $this->assertNull($patch['body']['metadata']['labels']['networking.knative.dev/visibility']);
+    }
+
+    /**
+     * Off again, the running Service gets the visibility the deploy renders, from the project's
+     * enabled triggers (InternalNetworkService::clusterLocal()): an http trigger behind a queue
+     * trigger (the config's trigger_type says queue) serves, so the own address opens at once, not
+     * at the next deploy.
+     */
+    public function test_gateway_only_off_opens_an_http_trigger_behind_a_queue_trigger_at_once(): void
+    {
+        $this->triggers('queue', 'http');
+        $this->assertSame('queue', $this->proj->fresh()->containerConfig->trigger_type);
+        $this->rt->update(['gateway_only' => true]);
+
+        $this->patchRoute(['gateway_only' => false])->assertOk();
+
+        $patch = $this->k8sCall('PATCH', "/apis/serving.knative.dev/v1/namespaces/fn/services/{$this->proj->slug}");
+        $this->assertNotNull($patch, 'the running Service is patched, not left to the next deploy');
+        $this->assertArrayHasKey('networking.knative.dev/visibility', $patch['body']['metadata']['labels']);
+        $this->assertNull($patch['body']['metadata']['labels']['networking.knative.dev/visibility'], 'its own address serves again');
+
+        // removing a gateway-only route does the same
+        $this->rt->refresh()->update(['gateway_only' => true]);
+        $this->calls = [];
+        $this->actingAs($this->owner, 'sanctum')->deleteJson("/api/gateways/{$this->gw->id}/routes/{$this->rt->id}")->assertNoContent();
+        $patch = $this->k8sCall('PATCH', "/apis/serving.knative.dev/v1/namespaces/fn/services/{$this->proj->slug}");
+        $this->assertNotNull($patch);
+        $this->assertNull($patch['body']['metadata']['labels']['networking.knative.dev/visibility']);
+    }
+
+    /**
+     * A Service without a public route of its own stays cluster-local when the route is no longer
+     * gateway-only or goes: no trigger serves HTTP (a queue alone, a schedule first next to a
+     * queue) or access mode internal — the same rule.
+     *
+     * @param  list<string>  $triggers
+     */
+    #[DataProvider('clusterLocalProjects')]
+    public function test_gateway_only_off_leaves_a_service_without_a_public_route_cluster_local(array $triggers, string $accessMode): void
+    {
+        $this->triggers(...$triggers);
+        $this->proj->forceFill(['access_mode' => $accessMode])->saveQuietly();
+        $this->rt->update(['gateway_only' => true]);
+
+        $this->patchRoute(['gateway_only' => false])->assertOk();
+        $this->assertNull($this->k8sCall('PATCH', "/apis/serving.knative.dev/v1/namespaces/fn/services/{$this->proj->slug}"), 'its label stays');
+
+        $this->rt->refresh()->update(['gateway_only' => true]);
+        $this->actingAs($this->owner, 'sanctum')->deleteJson("/api/gateways/{$this->gw->id}/routes/{$this->rt->id}")->assertNoContent();
+        $this->assertNull($this->k8sCall('PATCH', "/apis/serving.knative.dev/v1/namespaces/fn/services/{$this->proj->slug}"), 'nor when the route goes');
+    }
+
+    /** @return array<string, array{0: list<string>, 1: string}> */
+    public static function clusterLocalProjects(): array
+    {
+        return [
+            'a queue trigger alone' => [['queue'], Project::ACCESS_PUBLIC],
+            'a schedule first, next to a queue' => [['schedule', 'queue'], Project::ACCESS_PUBLIC],
+            'http in access mode internal' => [['http'], Project::ACCESS_INTERNAL],
+        ];
+    }
+
+    /**
+     * A gateway-only change the region does not take (a refused patch, a failed read of the
+     * Service) is not left to the next deploy: ApplyProjectNetworkJob tries it again from the
+     * database (the visibility label by the one rule, InternalNetworkService::clusterLocal()), and
+     * the answer says so. Before, the false of applyGatewayOnly() was dropped: a route set
+     * gateway-only kept serving the own address — callers getting around its keys — until the next
+     * deploy, and a failed read counted as "not deployed".
+     */
+    #[DataProvider('missedGatewayOnlyChanges')]
+    public function test_a_gateway_only_change_the_region_misses_is_tried_again_and_said(string $change, string $failing, ?string $label): void
+    {
+        Queue::fake([ApplyProjectNetworkJob::class]);
+        $service = "/apis/serving.knative.dev/v1/namespaces/fn/services/{$this->proj->slug}";
+        $answer = $this->k8sResponses["GET {$service}"];
+        if ($change !== 'on') {
+            $this->rt->update(['gateway_only' => true]);
+        }
+        $this->k8sResponses["{$failing} {$service}"] = [500, ['kind' => 'Status', 'message' => 'etcdserver: request timed out']];
+
+        $response = match ($change) {
+            'on' => $this->patchRoute(['gateway_only' => true])->assertOk(),
+            'off' => $this->patchRoute(['gateway_only' => false])->assertOk(),
+            'removed' => $this->actingAs($this->owner, 'sanctum')->deleteJson("/api/gateways/{$this->gw->id}/routes/{$this->rt->id}")->assertNoContent(),
+        };
+        if ($change !== 'removed') {
+            $response->assertJsonPath('warning', __('api_product.route.gateway_only_not_applied'));
+            $response->assertJsonPath('data.gateway_only', $change === 'on');
+        }
+        Queue::assertPushed(ApplyProjectNetworkJob::class, fn (ApplyProjectNetworkJob $job) => $job->projectId === (string) $this->proj->id);
+
+        // the region answers again: the retry writes what the database says
+        $this->k8sResponses["GET {$service}"] = $answer;
+        unset($this->k8sResponses["PATCH {$service}"]);
+        $this->calls = [];
+        (new ApplyProjectNetworkJob((string) $this->proj->id))->handle(app(InternalNetworkService::class));
+
+        $patch = $this->k8sCall('PATCH', $service);
+        $this->assertNotNull($patch, 'the retry patches the running Service');
+        $this->assertArrayHasKey('networking.knative.dev/visibility', $patch['body']['metadata']['labels']);
+        $this->assertSame($label, $patch['body']['metadata']['labels']['networking.knative.dev/visibility']);
+    }
+
+    /** @return array<string, array{0: string, 1: string, 2: string|null}> change, the request that fails, the label after the retry */
+    public static function missedGatewayOnlyChanges(): array
+    {
+        return [
+            'on, the patch refused' => ['on', 'PATCH', 'cluster-local'],
+            'on, the read of the Service failed' => ['on', 'GET', 'cluster-local'],
+            'off, the patch refused' => ['off', 'PATCH', null],
+            'the route removed, the patch refused' => ['removed', 'PATCH', null],
+        ];
+    }
+
+    public function test_a_gateway_only_change_the_region_takes_queues_no_retry_and_says_nothing(): void
+    {
+        Queue::fake([ApplyProjectNetworkJob::class]);
+
+        $this->patchRoute(['gateway_only' => true])->assertOk()->assertJsonMissingPath('warning');
+
+        Queue::assertNotPushed(ApplyProjectNetworkJob::class);
+    }
+
+    /** The project's triggers in order: the config row's trigger_type is the first, the others follow it. */
+    private function triggers(string ...$types): void
+    {
+        ProjectTriggers::flush();
+        ContainerConfig::create([
+            'project_id' => $this->proj->id,
+            'image' => 'nginx:1.27-alpine',
+            'cpu' => '250m',
+            'memory_mb' => 128,
+            'timeout_seconds' => 30,
+            'trigger_type' => $types[0],
+            'schedule' => $types[0] === 'schedule' ? '*/5 * * * *' : null,
+            'queue_stream' => $types[0] === 'queue' ? 'orders' : null,
+        ]);
+        foreach (array_slice($types, 1) as $type) {
+            $this->addTrigger($this->proj, $type, $type === 'queue' ? ['stream' => 'jobs'] : []);
+        }
+        $this->assertSame($types, $this->proj->fresh()->triggers()->orderBy('position')->pluck('type')->all());
     }
 
     public function test_only_who_may_route_the_project_changes_its_authentication(): void

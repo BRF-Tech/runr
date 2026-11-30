@@ -104,15 +104,35 @@ class InternalNetworkService
     }
 
     /**
-     * Whether the project's Knative Service has no public route: no trigger serves HTTP (the event
-     * gateway calls it inside the cluster, App\Triggers\TriggerPlan::public()) or access mode
-     * internal.
+     * Whether the workload's Knative Service is cluster-local, its own address serving nobody: no
+     * trigger serves HTTP (the event gateway calls it inside the cluster,
+     * App\Triggers\TriggerPlan::public()), access mode internal, or a gateway route "only through
+     * the gateway" leads to it (docs/api-product.md#only-through-the-gateway: the own address would
+     * get around the route's keys).
+     *
+     * The one rule of the Service's networking.knative.dev/visibility label and of the allowlist
+     * route of its public host, wherever they are written: the deploy (KnativeManifestTrait, then
+     * applyRoutes()), a change of the access mode or the allow list (applyWorkload()), gateway-only
+     * on or off (GatewayService::applyGatewayOnly()). A writer that leaves a part out opens the own
+     * address, or keeps it closed, until the next deploy.
+     *
+     * $gatewayOnly: the route's setting being applied (a route on its way out is still stored);
+     * null reads the workload's route — the project's own, an environment's for its view
+     * (EnvironmentProject::gatewayRoute()).
      */
-    public function clusterLocal(Project $project, ?TriggerPlan $plan = null): bool
+    public function clusterLocal(Project $project, ?TriggerPlan $plan = null, ?bool $gatewayOnly = null): bool
     {
         $plan ??= app(ProjectTriggers::class)->plan($project);
 
-        return ! $plan->public() || $project->accessMode() === Project::ACCESS_INTERNAL;
+        return ! $plan->public()
+            || $project->accessMode() === Project::ACCESS_INTERNAL
+            || ($gatewayOnly ?? (bool) $project->gatewayRoute?->gateway_only);
+    }
+
+    /** The value of the visibility label clusterLocal() gives: null removes it (a public route). */
+    public static function visibility(bool $clusterLocal): ?string
+    {
+        return $clusterLocal ? 'cluster-local' : null;
     }
 
     // ── Changes ─────────────────────────────────────────────────────────────
@@ -323,20 +343,34 @@ class InternalNetworkService
         }
 
         $meta = $this->serviceMetadata($project);
+        // the deploy's rule, its gateway-only route included: a change of the access mode or the
+        // allow list never opens the own address of a workload reached only through its gateway
         $local = $this->clusterLocal($project);
         // null removes the label: the service gets its public route back
-        $meta['labels'][M::VISIBILITY_LABEL] = $local ? 'cluster-local' : null;
+        $meta['labels'][M::VISIBILITY_LABEL] = self::visibility($local);
 
+        // public: the allowlist route of the public host first, so the public route the label gives
+        // back never serves the host without its ipAllowList; cluster-local: the label first
+        if (! $local) {
+            $this->applyRoutes($project, $k8s, $local);
+        }
         if (! $k8s->mergePatch('serving.knative.dev/v1', 'Service', $project->slug, $ns, ['metadata' => $meta])) {
             throw new RuntimeException("the Knative Service {$ns}/{$project->slug} was not updated");
         }
-
-        $this->applyRoutes($project, $k8s, $local);
+        if ($local) {
+            $this->applyRoutes($project, $k8s, $local);
+        }
     }
 
     /**
      * The routes of the project's own: the runr.internal IngressRoute and, in access mode
      * allowlist, the ipAllowList route of its public host (removed otherwise).
+     *
+     * $clusterLocal: clusterLocal() of the change being applied; null asks it. A Service that is
+     * cluster-local gets no route of its public host: the access routes go to the Service's own wrr
+     * service, past Knative's visibility, and would serve the allow-listed addresses on the own
+     * address of a gateway-only workload. Its ipAllowList stays in access mode allowlist: the
+     * gateway route passes it first (InternalNetworkManifests::restrictRoute()).
      */
     public function applyRoutes(Project $project, ?KubernetesClient $k8s = null, ?bool $clusterLocal = null): void
     {
@@ -349,16 +383,39 @@ class InternalNetworkService
         $labels = M::projectLabels($project) + KnativeManifests::extraLabels($project);
 
         $k8s->applyResource(M::internalRoute($ns, $project->slug, InternalNetwork::nameOf($project), $labels), $ns);
+        $this->applyAccessRoutes($project, $k8s, $clusterLocal ?? $this->clusterLocal($project));
+    }
 
-        $clusterLocal ??= $this->clusterLocal($project);
-        if ($project->accessMode() !== Project::ACCESS_ALLOWLIST || $clusterLocal) {
+    /**
+     * The allowlist routes of the project's public host (applyRoutes()): the ipAllowList and its two
+     * IngressRoutes in access mode allowlist while the Service is not cluster-local; the ipAllowList
+     * alone while a gateway route reaches the cluster-local Service; nothing otherwise.
+     */
+    public function applyAccessRoutes(Project $project, KubernetesClient $k8s, bool $clusterLocal): void
+    {
+        if ($project->accessMode() !== Project::ACCESS_ALLOWLIST) {
+            $this->removeAccessRoute($project, $k8s);
+
+            return;
+        }
+        $region = $project->knativeRegion;
+        $ns = $this->namespace($region);
+        $labels = M::projectLabels($project) + KnativeManifests::extraLabels($project);
+        $gatewayRoute = (bool) $project->gatewayRoute;
+        if ($clusterLocal && ! $gatewayRoute) {
             $this->removeAccessRoute($project, $k8s);
 
             return;
         }
 
-        $publicHost = PublicHostRewrites::lookup($k8s, $ns, $project->slug, app(ProjectDomainService::class)->defaultHost($project));
         $k8s->applyResource(M::allowListMiddleware($ns, $project->slug, (array) $project->allowed_cidrs, IngressTrust::forRegion($region), $labels), $ns);
+        if ($clusterLocal) {
+            $this->removeAccessRoute($project, $k8s, keepMiddleware: true);
+
+            return;
+        }
+
+        $publicHost = PublicHostRewrites::lookup($k8s, $ns, $project->slug, app(ProjectDomainService::class)->defaultHost($project));
         foreach (M::accessRoutes($ns, $project->slug, $publicHost, $labels) as $route) {
             $k8s->applyResource($route, $ns);
         }
@@ -392,12 +449,14 @@ class InternalNetworkService
         ];
     }
 
-    private function removeAccessRoute(Project $project, KubernetesClient $k8s): void
+    private function removeAccessRoute(Project $project, KubernetesClient $k8s, bool $keepMiddleware = false): void
     {
         $ns = $this->namespace($project->knativeRegion);
         $k8s->deleteResource(ProjectDomainManifests::TRAEFIK_API, 'IngressRoute', M::accessName($project->slug), $ns);
         $k8s->deleteResource(ProjectDomainManifests::TRAEFIK_API, 'IngressRoute', ProjectDomainManifests::secureRouteName(M::accessName($project->slug)), $ns);
-        $k8s->deleteResource(ProjectDomainManifests::TRAEFIK_API, 'Middleware', M::accessName($project->slug), $ns);
+        if (! $keepMiddleware) {
+            $k8s->deleteResource(ProjectDomainManifests::TRAEFIK_API, 'Middleware', M::accessName($project->slug), $ns);
+        }
     }
 
     /**

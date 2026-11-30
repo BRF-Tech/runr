@@ -16,7 +16,7 @@ use App\Services\Helpers\DomainName;
 use App\Services\Helpers\PemHelper;
 use App\Services\InternalNetwork\InternalNetworkManifests;
 use App\Services\Manifests\ProjectDomainManifests as M;
-use App\Triggers\ProjectTriggers;
+use App\Support\Projects\PublicEndpoint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -68,29 +68,26 @@ class ProjectDomainService
     }
 
     /**
-     * Why this project can't serve custom domains right now, or null when it can: it must
-     * run a public Knative Service (HTTP trigger) on a real region with a kubeconfig.
-     * Schedule-triggered projects have no Knative Service; queue-triggered ones have a
-     * cluster-local one — neither has a public URL.
+     * Why this project can't serve custom domains right now, or null when it can: its own
+     * address must serve a public URL (PublicEndpoint: a Knative Service with an enabled HTTP
+     * trigger, access mode not internal, not only through the gateway) on a real region with a
+     * kubeconfig. Schedule-triggered projects have no Knative Service; queue-triggered ones have
+     * a cluster-local one — neither has a public URL.
      */
     public function ineligibilityReason(Project $project): ?string
     {
-        if (! in_array($project->service_type, self::KNATIVE_SERVICE_TYPES, true)) {
-            return __('api.domain.no_knative_service');
-        }
-
-        // An enabled HTTP trigger: the public Knative Service (docs/triggers.md)
-        if (! app(ProjectTriggers::class)->plan($project)->has('http')) {
-            return __('api.domain.not_http', ['trigger' => $this->triggerType($project)]);
-        }
-        // access mode internal: no public route to hand requests on to (docs/internal-network.md)
-        if ($project->accessMode() === Project::ACCESS_INTERNAL) {
-            return __('api.domain.internal_only');
-        }
-
-        // "Only through the gateway": a domain of its own would get around the route's keys
-        if ($project->gatewayRoute?->gateway_only) {
-            return __('api_product.gateway_only.no_domains');
+        // No public URL of its own: no Knative Service, no enabled HTTP trigger, or access mode
+        // internal — no public route to hand requests on to (docs/internal-network.md). "Only
+        // through the gateway": a domain of its own would get around the route's keys
+        $missing = match (PublicEndpoint::ownUrlMissing($project)) {
+            PublicEndpoint::NO_SERVICE => __('api.domain.no_knative_service'),
+            PublicEndpoint::NOT_HTTP => __('api.domain.not_http', ['trigger' => $this->triggerType($project)]),
+            PublicEndpoint::INTERNAL => __('api.domain.internal_only'),
+            PublicEndpoint::GATEWAY_ONLY => __('api_product.gateway_only.no_domains'),
+            default => null,
+        };
+        if ($missing !== null) {
+            return $missing;
         }
 
         $region = $project->knativeRegion;

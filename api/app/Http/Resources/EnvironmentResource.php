@@ -12,6 +12,7 @@ use App\Services\GatewayService;
 use App\Services\Helpers\ResourceReservation;
 use App\Services\ProjectDomainService;
 use App\Services\Rollouts\DeployStrategy;
+use App\Support\Projects\PublicEndpoint;
 use App\Support\Projects\ScaleSchedule;
 use App\Support\Rbac\EnvVisibility;
 use Illuminate\Database\Eloquent\Model;
@@ -19,7 +20,8 @@ use Illuminate\Http\Request;
 
 /**
  * An environment of a project as the API shows it (docs/environments.md#api): its settings, its
- * overrides (env var values only with env.view), its default URL, the region it runs in, its live
+ * overrides (env var values only with env.view), its default URL (null without a public one, or
+ * while only its gateway route reaches it: PublicEndpoint), the region it runs in, its live
  * deployment and the names of its own secret env vars.
  */
 final class EnvironmentResource
@@ -35,7 +37,13 @@ final class EnvironmentResource
     {
         $view = DeployTarget::environment($project, $environment);
         $region = $view->knativeRegion;
-        $host = app(ProjectDomainService::class)->defaultHost($view);
+        // A URL only for a workload that has a public one (PublicEndpoint, the rule of the project's
+        // endpoint_url and of custom domains): none for a schedule (CronJob) or queue (cluster-local)
+        // project, or access mode internal. Its own address (default_url) only while it serves: a
+        // gateway route "only through the gateway" leaves the gateway's URL as its only one
+        $own = PublicEndpoint::ownUrlMissing($view);
+        $public = $own === null || $own === PublicEndpoint::GATEWAY_ONLY;
+        $host = $own === null ? app(ProjectDomainService::class)->defaultHost($view) : null;
         $overrides = $environment->is_primary ? null : EnvVisibility::mask($request, $project->id, $environment->overrideValues());
         /** @var Version|null $version */
         $version = $live?->version;
@@ -44,11 +52,12 @@ final class EnvironmentResource
         // gateway's — production's only while the project uses the gateway endpoint
         $route = $environment->is_primary && $project->endpoint_type !== 'gateway' ? null : $view->gatewayRoute;
         $gatewayHost = $route?->gateway ? app(GatewayService::class)->publicHost($route->gateway) : null;
+        $gatewayUrl = $public && $gatewayHost ? "https://{$gatewayHost}{$route->path}" : null;
 
         return $environment->toPublicArray() + [
             'region' => $region ? ['id' => $region->id, 'name' => $region->name] : null,
             'overrides' => $overrides === null || $overrides === [] ? (object) [] : $overrides,
-            'url' => $gatewayHost ? "https://{$gatewayHost}{$route->path}" : ($host ? 'https://'.$host : null),
+            'url' => $gatewayUrl ?? ($host ? 'https://'.$host : null),
             'default_url' => $host ? 'https://'.$host : null,
             // How its deploys roll out (docs/deploy-strategies.md#environments): the project's
             // strategy unless it sets its own (GET …/deploy-strategy?environment= has the options)

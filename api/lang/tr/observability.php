@@ -41,6 +41,8 @@ return [
     'load_test' => [
         'disabled' => 'Yük testleri bu kurulumda kapalı.',
         'not_http' => 'Yük testi için HTTP tetiklemeli bir proje gerekir.',
+        'internal_only' => 'Yük testi projenin kendi adresini hedefler: erişim kipi internal olan projenin böyle bir adresi yok, projeye yalnız iç ağdan erişilir.',
+        'gateway_only' => 'Yük testi projenin kendi adresini hedefler: projeye yalnız gateway route\'u üzerinden erişilebildiği için kendi adresi yanıt vermez.',
         'not_deployed' => 'Projenin test edilecek aktif bir dağıtımı yok. Önce dağıtın.',
         'region_unavailable' => ':region bölgesi şu anda yük testi çalıştıramıyor (küme bağlantısı yok, pasif, bakımda ya da taşınıyor).',
         'host_not_allowed' => ':host bu projenin adresi değil. Yük testi projenin fonksiyon adresini ya da aktif özel alan adlarından birini hedefler.',

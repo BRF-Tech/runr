@@ -2,13 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\ApplyProjectNetworkJob;
 use App\Models\ContainerConfig;
+use App\Models\Gateway;
+use App\Models\GatewayRoute;
 use App\Models\KnativeRegion;
 use App\Models\Project;
+use App\Models\ProjectEnvironment;
 use App\Models\ProjectInternalCaller;
 use App\Models\Setting;
+use App\Models\User;
 use App\Models\Version;
 use App\Services\Environments\EnvironmentManager;
+use App\Services\GatewayService;
 use App\Services\InternalNetwork\InternalNetwork;
 use App\Services\InternalNetwork\InternalNetworkManifests as M;
 use App\Services\InternalNetwork\InternalNetworkService;
@@ -16,6 +22,7 @@ use App\Services\KnativeDeployService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Yaml\Yaml;
 use Tests\Concerns\ActsWithRoles;
 use Tests\TestCase;
@@ -139,6 +146,32 @@ class ProjectNetworkApiTest extends TestCase
         return $this->bodies["PATCH /apis/traefik.io/v1alpha1/namespaces/fn/{$plural}/{$name}"] ?? null;
     }
 
+    /** A gateway route to the project's own workload, or to one of its environments. */
+    private function gatewayRoute(Project $project, bool $gatewayOnly = true, ?ProjectEnvironment $environment = null): GatewayRoute
+    {
+        $gateway = Gateway::query()->firstOrCreate(['knative_region_id' => $this->region()->id], [
+            'user_id' => User::factory()->create(['username' => 'jane'])->id,
+            'subdomain' => 'jane',
+            'status' => 'active',
+        ]);
+
+        return GatewayRoute::query()->create([
+            'gateway_id' => $gateway->id,
+            'project_id' => $project->id,
+            'environment_id' => $environment?->id,
+            'path' => '/'.($environment?->name ?? $project->slug),
+            'strip_prefix' => true,
+            'sort_order' => 1,
+            'gateway_only' => $gatewayOnly,
+        ]);
+    }
+
+    /** The "METHOD /path" of a Traefik object of the project's namespace */
+    private static function traefik(string $method, string $plural, string $name): string
+    {
+        return "{$method} /apis/traefik.io/v1alpha1/namespaces/fn/{$plural}/{$name}";
+    }
+
     // ── Reading ─────────────────────────────────────────────────────────────
 
     public function test_a_project_is_public_and_has_an_internal_name_from_the_start(): void
@@ -197,6 +230,24 @@ class ProjectNetworkApiTest extends TestCase
         $this->assertContains('DELETE /apis/traefik.io/v1alpha1/namespaces/fn/ingressroutes/runr-access-shop', $this->calls);
         $this->assertContains('DELETE /apis/traefik.io/v1alpha1/namespaces/fn/ingressroutes/runr-access-shop-tls', $this->calls);
         $this->assertContains('DELETE /apis/traefik.io/v1alpha1/namespaces/fn/middlewares/runr-access-shop', $this->calls);
+    }
+
+    /**
+     * From internal to allowlist the allowlist route of the public host is on the region before the
+     * label gives Knative's public route back: the host never answers everyone in between.
+     */
+    public function test_from_internal_to_allowlist_the_allowlist_route_comes_before_the_public_route(): void
+    {
+        $project = $this->project();
+        $project->forceFill(['access_mode' => Project::ACCESS_INTERNAL])->saveQuietly();
+
+        $this->putJson($this->url($project), ['access_mode' => 'allowlist', 'allowed_cidrs' => ['203.0.113.0/24']])->assertOk();
+
+        $this->assertNull($this->servicePatch()['metadata']['labels'][M::VISIBILITY_LABEL]);
+        $this->assertLessThan(
+            array_search('PATCH /apis/serving.knative.dev/v1/namespaces/fn/services/shop', $this->calls, true),
+            array_search(self::traefik('PATCH', 'ingressroutes', 'runr-access-shop-tls'), $this->calls, true),
+        );
     }
 
     public function test_access_mode_internal_takes_the_public_route_away(): void
@@ -417,6 +468,148 @@ class ProjectNetworkApiTest extends TestCase
             $this->assertNotContains("DELETE /apis/traefik.io/v1alpha1/namespaces/fn/{$route}", $this->calls, "{$route} stays");
         }
         $this->assertSame('billing.platform', $this->servicePatch()['metadata']['annotations'][M::ANNOTATION_CALLERS], 'on the region after the retry');
+    }
+
+    // ── Only through the gateway ────────────────────────────────────────────
+
+    /**
+     * A gateway route "only through the gateway" (docs/api-product.md#only-through-the-gateway)
+     * keeps the project's Knative Service cluster-local through every change of its network, as
+     * its next deploy renders it (KnativeManifestTrait): its own address serving again, to
+     * everyone or to the allow-listed addresses, would let callers get around the route's keys.
+     */
+    #[DataProvider('networkChanges')]
+    public function test_a_gateway_only_project_keeps_its_own_address_closed_when_its_network_changes(string $change): void
+    {
+        $project = $this->project();
+        $billing = $this->project('billing');
+        $this->gatewayRoute($project);
+        if ($change === 'access mode public') {
+            $project->forceFill(['access_mode' => Project::ACCESS_ALLOWLIST, 'allowed_cidrs' => ['203.0.113.0/24']])->saveQuietly();
+        }
+        if ($change !== 'a caller added') {
+            ProjectInternalCaller::query()->create(['project_id' => $project->id, 'caller' => 'billing.platform']);
+        }
+        $this->calls = [];
+        $this->bodies = [];
+
+        match ($change) {
+            'access mode allowlist' => $this->putJson($this->url($project), ['access_mode' => 'allowlist', 'allowed_cidrs' => ['203.0.113.0/24']])->assertOk(),
+            'access mode public' => $this->putJson($this->url($project), ['access_mode' => 'public'])->assertOk(),
+            'a caller added' => $this->postJson($this->url($project, '/callers'), ['caller' => 'billing'])->assertCreated(),
+            'a caller removed' => $this->deleteJson($this->url($project, '/callers/billing.platform'))->assertNoContent(),
+            'a caller renamed' => $billing->update(['name' => 'invoices']),
+            'the retry of a change the region missed' => (new ApplyProjectNetworkJob((string) $project->id))->handle(app(InternalNetworkService::class)),
+        };
+
+        $this->assertSame('cluster-local', $this->servicePatch()['metadata']['labels'][M::VISIBILITY_LABEL], 'its own address stays closed');
+        $this->assertNull($this->applied('ingressroutes', 'runr-access-shop'), 'no allowlist route of its public host');
+        $this->assertNull($this->applied('ingressroutes', 'runr-access-shop-tls'));
+        if ($project->fresh()->accessMode() === Project::ACCESS_ALLOWLIST) {
+            // the gateway route checks the client's address with it (InternalNetworkManifests::restrictRoute)
+            $this->assertNotNull($this->applied('middlewares', 'runr-access-shop'), 'the ipAllowList the gateway route passes first');
+            $this->assertNotContains(self::traefik('DELETE', 'middlewares', 'runr-access-shop'), $this->calls);
+        }
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function networkChanges(): array
+    {
+        return [
+            'access mode allowlist' => ['access mode allowlist'],
+            'access mode public' => ['access mode public'],
+            'a caller added' => ['a caller added'],
+            'a caller removed' => ['a caller removed'],
+            'a caller renamed' => ['a caller renamed'],
+            'the retry of a change the region missed' => ['the retry of a change the region missed'],
+        ];
+    }
+
+    /** A gateway-only route to an environment closes that environment's own address, not production's. */
+    public function test_an_environment_behind_a_gateway_only_route_keeps_its_own_address_closed(): void
+    {
+        $project = $this->project();
+        $staging = app(EnvironmentManager::class)->create($project, ['name' => 'staging']);
+        $this->deployed = ['shop', $staging->workload_name];
+        $this->gatewayRoute($project, true, $staging);
+
+        $this->putJson($this->url($project), ['access_mode' => 'allowlist', 'allowed_cidrs' => ['203.0.113.0/24']])->assertOk();
+
+        $this->assertNull($this->servicePatch()['metadata']['labels'][M::VISIBILITY_LABEL], 'production keeps its own address');
+        $this->assertNotNull($this->applied('ingressroutes', 'runr-access-shop'));
+        $this->assertSame('cluster-local', $this->servicePatch($staging->workload_name)['metadata']['labels'][M::VISIBILITY_LABEL], 'staging: through its gateway route only');
+        $this->assertNull($this->applied('ingressroutes', M::accessName($staging->workload_name)));
+        $this->assertNotNull($this->applied('middlewares', M::accessName($staging->workload_name)));
+    }
+
+    /**
+     * The deploy renders a gateway-only project cluster-local and routes no public host of it: in
+     * access mode allowlist the routes it applies after the Service (KnativeDeployService) keep the
+     * ipAllowList the gateway route passes, without the IngressRoutes that would serve the
+     * allow-listed addresses on the own address.
+     */
+    public function test_a_deploy_of_a_gateway_only_project_in_access_mode_allowlist_routes_no_public_host(): void
+    {
+        $project = $this->project();
+        $project->forceFill(['access_mode' => Project::ACCESS_ALLOWLIST, 'allowed_cidrs' => ['203.0.113.0/24']])->save();
+        $this->gatewayRoute($project);
+        $version = Version::query()->create(['project_id' => $project->id, 'number' => 1, 'created_by' => 'dev', 'build_status' => 'ready']);
+
+        $ksvc = collect(app(KnativeDeployService::class)->buildManifests($project->fresh(), $version))->firstWhere('kind', 'Service');
+        $this->assertSame('cluster-local', $ksvc['metadata']['labels'][M::VISIBILITY_LABEL]);
+
+        $this->calls = [];
+        $this->bodies = [];
+        app(InternalNetworkService::class)->applyRoutes($project->fresh());
+
+        $this->assertNull($this->applied('ingressroutes', 'runr-access-shop'));
+        $this->assertNull($this->applied('ingressroutes', 'runr-access-shop-tls'));
+        $this->assertContains(self::traefik('DELETE', 'ingressroutes', 'runr-access-shop'), $this->calls);
+        $this->assertContains(self::traefik('DELETE', 'ingressroutes', 'runr-access-shop-tls'), $this->calls);
+        $this->assertSame(['sourceRange' => ['203.0.113.0/24']], $this->applied('middlewares', 'runr-access-shop')['spec']['ipAllowList']);
+        $this->assertNotContains(self::traefik('DELETE', 'middlewares', 'runr-access-shop'), $this->calls);
+    }
+
+    /**
+     * Gateway-only on and off in access mode allowlist: the allowlist route of the public host goes
+     * at once and comes back at once, with the label (GatewayService::applyGatewayOnly()).
+     */
+    public function test_gateway_only_on_and_off_closes_and_opens_the_allowlist_route_of_the_public_host(): void
+    {
+        $project = $this->project();
+        $this->putJson($this->url($project), ['access_mode' => 'allowlist', 'allowed_cidrs' => ['203.0.113.0/24']])->assertOk();
+        $this->assertNotNull($this->applied('ingressroutes', 'runr-access-shop'));
+        $route = $this->gatewayRoute($project, false);
+
+        $route->update(['gateway_only' => true]);
+        $this->calls = [];
+        $this->bodies = [];
+        $this->assertTrue(app(GatewayService::class)->applyGatewayOnly($route->fresh(), true));
+
+        $ksvc = 'PATCH /apis/serving.knative.dev/v1/namespaces/fn/services/shop';
+        $this->assertSame('cluster-local', $this->servicePatch()['metadata']['labels'][M::VISIBILITY_LABEL]);
+        $this->assertContains(self::traefik('DELETE', 'ingressroutes', 'runr-access-shop'), $this->calls, 'the allow-listed addresses lose the own address too');
+        $this->assertContains(self::traefik('DELETE', 'ingressroutes', 'runr-access-shop-tls'), $this->calls);
+        $this->assertNotContains(self::traefik('DELETE', 'middlewares', 'runr-access-shop'), $this->calls, 'the gateway route still checks the address with it');
+        $this->assertLessThan(
+            array_search(self::traefik('DELETE', 'ingressroutes', 'runr-access-shop'), $this->calls, true),
+            array_search($ksvc, $this->calls, true),
+            'the label closes the public route before the allowlist route goes: the host never serves everyone',
+        );
+
+        $route->update(['gateway_only' => false]);
+        $this->calls = [];
+        $this->bodies = [];
+        $this->assertTrue(app(GatewayService::class)->applyGatewayOnly($route->fresh(), false));
+
+        $this->assertNull($this->servicePatch()['metadata']['labels'][M::VISIBILITY_LABEL]);
+        $this->assertSame('Host(`shop.eu.runr.test`)', $this->applied('ingressroutes', 'runr-access-shop')['spec']['routes'][0]['match'], 'back for the allow-listed addresses');
+        $this->assertNotNull($this->applied('ingressroutes', 'runr-access-shop-tls'));
+        $this->assertLessThan(
+            array_search($ksvc, $this->calls, true),
+            array_search(self::traefik('PATCH', 'ingressroutes', 'runr-access-shop-tls'), $this->calls, true),
+            'the allowlist route is back before the label opens the public route',
+        );
     }
 
     // ── Permissions ─────────────────────────────────────────────────────────

@@ -33,6 +33,7 @@ return [
         'taken' => 'The :environment environment of the project already has a gateway route: change or remove that one.',
         'path_taken' => 'The gateway already has a route on :path.',
         'region_mismatch' => 'The :environment environment runs in region :region: a route to it belongs to a gateway in that region.',
+        'gateway_only_not_applied' => 'Saved, but the region did not take "Only through the gateway" yet: the own address of the workload may still serve as before. RunR tries again for about twelve minutes; a deploy of the project applies it too.',
     ],
     'auth_service' => [
         'no_callback_url' => 'RunR does not know its address as the region sees it. Set the region\'s agent URL or RUNR_GATEWAY_AUTH_CALLBACK_URL.',

@@ -59,7 +59,7 @@ class LoadTestController extends Controller
      */
     #[OpenApiResponse(202, 'The test started', type: 'array{data: '.self::TEST_TYPE.'}')]
     #[OpenApiResponse(403, 'Load tests are switched off', type: 'array{message: string, code: "load_tests_disabled"}')]
-    #[OpenApiResponse(422, 'Not an HTTP function, nothing deployed, or a host the test may not target', type: 'array{message: string, code: "not_http"|"not_deployed"|"host_not_allowed"}|array{message: string, errors: array<string, list<string>>}')]
+    #[OpenApiResponse(422, 'Not an HTTP function, its own URL does not serve (access mode internal, only through the gateway), nothing deployed, or a host the test may not target', type: 'array{message: string, code: "not_http"|"internal_only"|"gateway_only"|"not_deployed"|"host_not_allowed"}|array{message: string, errors: array<string, list<string>>}')]
     #[OpenApiResponse(502, 'The region\'s cluster did not take the test', type: 'array{message: string, code: "cluster_error"}')]
     #[OpenApiResponse(409, 'A test of the project is running, the project is stopped or its region is unavailable', type: 'array{message: string, code: string, load_test_id?: string}')]
     #[OpenApiResponse(429, 'The organization\'s daily limit of load tests is reached', type: 'array{message: string, code: "daily_limit_reached", daily_limit: int}')]

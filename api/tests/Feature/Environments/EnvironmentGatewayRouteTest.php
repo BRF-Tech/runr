@@ -15,6 +15,7 @@ use App\Models\Version;
 use App\Services\Environments\DeployTarget;
 use App\Services\Environments\EnvironmentManager;
 use App\Services\KnativeDeployService;
+use App\Services\ProjectDomainService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
@@ -30,8 +31,8 @@ use Tests\TestCase;
  * Gateway routes to an environment (docs/environments.md#gateway-routes): the route hands requests
  * to the environment's Knative Service <slug>-<name> in the region the environment runs in, the
  * gateway must be in that region, one route per project environment; "only through the gateway"
- * takes the environment's own URL away and leaves production's; the environment's deploy syncs its
- * gateway; deleting the environment removes its route.
+ * takes the environment's own URL (and its default_url) away and leaves production's; the
+ * environment's deploy syncs its gateway; deleting the environment removes its route.
  */
 class EnvironmentGatewayRouteTest extends TestCase
 {
@@ -173,6 +174,41 @@ class EnvironmentGatewayRouteTest extends TestCase
         $this->assertSame("https://{$this->staging->workload_name}.fn.example.com", $environments['staging']['default_url']);
         $this->assertSame('/staging', $environments['staging']['gateway_route']['path']);
         $this->assertNull($environments['production']['gateway_route'], 'production has no route');
+    }
+
+    /**
+     * "Only through the gateway" closes the workload's own address: its default_url (that address)
+     * is null then and its url the gateway route's, by the rule of custom domains
+     * (PublicEndpoint::servesOwnUrl()). Production's own address is the project's.
+     */
+    public function test_a_gateway_only_workload_has_no_default_url(): void
+    {
+        $environments = fn () => collect($this->actingAs($this->owner, 'sanctum')->getJson("/api/projects/{$this->shop->id}/environments")->assertOk()->json('data'))->keyBy('name');
+
+        $this->addRoute(['environment' => 'staging', 'path' => '/staging', 'gateway_only' => true])->assertCreated();
+        $staging = $environments()['staging'];
+        $this->assertSame('https://jane.fn.example.com/staging', $staging['url']);
+        $this->assertTrue($staging['gateway_route']['gateway_only']);
+        $this->assertNull($staging['default_url'], 'its own address does not serve');
+        $this->assertSame("https://{$this->shop->slug}.fn.example.com", $environments()['production']['default_url'], 'production\'s still serves');
+        $this->assertSame(
+            __('api_product.gateway_only.no_domains'),
+            app(ProjectDomainService::class)->ineligibilityReason(DeployTarget::environment($this->shop->fresh(), $this->staging->fresh())),
+            'and no custom domain for it: the same rule',
+        );
+
+        // production's own route, only through the gateway too
+        $this->addRoute(['path' => '/shop', 'gateway_only' => true])->assertCreated();
+        $production = $environments()['production'];
+        $this->assertSame('https://jane.fn.example.com/shop', $production['url']);
+        $this->assertNull($production['default_url']);
+
+        // the route no longer gateway-only: the own address serves again, the url stays the route's
+        $route = GatewayRoute::query()->where('environment_id', $this->staging->id)->sole();
+        $this->actingAs($this->owner, 'sanctum')->patchJson("/api/gateways/{$this->gw->id}/routes/{$route->id}", ['gateway_only' => false])->assertOk();
+        $staging = $environments()['staging'];
+        $this->assertSame("https://{$this->staging->workload_name}.fn.example.com", $staging['default_url']);
+        $this->assertSame('https://jane.fn.example.com/staging', $staging['url']);
     }
 
     public function test_the_environment_s_deploy_syncs_its_gateway(): void
