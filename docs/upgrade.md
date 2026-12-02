@@ -87,6 +87,22 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.13 → 0.7.14
+
+0.7.14 is a dependency release of 0.7.13, made by the dependency test bot: it moves one dependency
+of a region and nothing else. There is no database migration, the images keep their names, and
+nothing has to be set ([Procedure](#procedure)). The CLI, the Terraform provider and runr.sh stay
+those of 0.7.13.
+
+- **Console npm packages moved** (minor and patch updates): @lucide/vue 1.81.0 → 1.85.0, @sentry/vue
+  11.19.0 → 11.22.0, @vitejs/plugin-vue 6.0.11 → 6.1.0, cross-spawn 7.0.6 → 7.1.2, eslint 10.15.0 →
+  10.16.0, eslint-plugin-vue 10.12.1 → 10.13.0, globals 17.14.0 → 17.15.0, postcss 8.5.33 → 8.5.34
+  and 11 more. The release's images carry them.
+
+The bot ran these suites on this release before it was tagged: `runtime/test`, the console's lint,
+unit tests and build (`ui-tests.yml`), the console against the dev stack (`ui-stack-suite.yml`)
+([run](https://github.com/BRF-Tech/runr/actions/runs/46775336834)).
+
 ## 0.7.12 → 0.7.13
 
 0.7.13 makes a failed build name its cause. There is no database migration, the images keep their
