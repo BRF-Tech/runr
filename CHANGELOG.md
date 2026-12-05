@@ -8,6 +8,11 @@ did not change says so.
 
 ## [Unreleased]
 
+### Changed
+
+- **GitHub Actions pins moved** (minor and patch updates, nothing a release image ships):
+  actions/setup-node v7.1.0 → v7.2.0.
+
 ## [0.7.16] - 2026-12-13
 
 ### Upgrade notes

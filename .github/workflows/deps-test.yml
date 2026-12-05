@@ -242,7 +242,7 @@ jobs:
           tools: composer:v2
       # the package groups' tools (ci/deps/bump-packages.sh): npm for the console's and the SDKs'
       # lockfiles, go for the modules, as ci.yml has them
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           package-manager-cache: false
@@ -436,7 +436,7 @@ jobs:
           git log -1 --format='%H %s'
       # py-test: the runner's python3 (ubuntu-24.04: 3.12, with venv), as ci.yml's sdk-python job
       - if: startsWith(matrix.command, 'npm-test:')
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           package-manager-cache: false
@@ -602,7 +602,7 @@ jobs:
           php-version: '8.2'
           tools: composer:v2
       - if: steps.clone.outputs.remake == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           package-manager-cache: false
@@ -735,7 +735,7 @@ jobs:
           git log -1 --format='%H %s'
       # py-test: the runner's python3 (ubuntu-24.04: 3.12, with venv), as ci.yml's sdk-python job
       - if: startsWith(matrix.command, 'npm-test:')
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           package-manager-cache: false
@@ -958,7 +958,7 @@ jobs:
           php-version: '8.2'
           tools: composer:v2
       - if: steps.pick.outputs.release == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           package-manager-cache: false
