@@ -12,6 +12,9 @@ did not change says so.
 
 - **GitHub Actions pins moved** (minor and patch updates, nothing a release image ships):
   actions/setup-node v7.1.0 → v7.2.0.
+- **Terraform provider Go modules moved** (minor and patch updates, nothing a release image ships):
+  github.com/hashicorp/hc-install v0.10.0 → v0.10.1, golang.org/x/mod v0.41.0 → v0.43.0,
+  golang.org/x/tools v0.51.0 → v0.52.0.
 
 ## [0.7.16] - 2026-12-13
 
