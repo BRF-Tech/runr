@@ -187,7 +187,7 @@
       "title": "API product",
       "description": "API keys, JWT routes, plans and usage of the gateways (docs/api-product.md).",
       "properties": {
-        "gatewayAuthImage": {"type": "string", "title": "gateway-auth image", "description": "Image of the gateway-auth service in the regions. Empty: ghcr.io/brf-tech/runr/gateway-auth:1.1.2."},
+        "gatewayAuthImage": {"type": "string", "title": "gateway-auth image", "description": "Image of the gateway-auth service in the regions. Empty: ghcr.io/brf-tech/runr/gateway-auth:1.1.3."},
         "callbackUrl": {"type": "string", "title": "Callback URL", "description": "RunR's base URL as the regions reach it. Empty: the region agent's URL."},
         "syncSeconds": {"type": ["string", "number"], "title": "Sync interval (seconds)", "description": "Empty: 10."},
         "onDemandSyncSeconds": {"type": ["string", "number"], "title": "On-demand sync spacing (seconds)", "description": "Least time between two fetches of a gateway-auth pod for a key or route it does not know. Empty: 2; 0: none."},

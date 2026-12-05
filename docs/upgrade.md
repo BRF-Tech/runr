@@ -87,6 +87,22 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.14 → 0.7.15
+
+0.7.15 is a dependency release of 0.7.14, made by the dependency test bot: it moves one dependency
+of a region and nothing else. There is no database migration, the images keep their names, and
+nothing has to be set ([Procedure](#procedure)). The CLI, the Terraform provider and runr.sh stay
+those of 0.7.13.
+
+- **Gateway-auth Go modules moved** (minor and patch updates): github.com/redis/go-redis/v9 v9.24.0
+  → v9.24.1, gateway-auth image 1.1.2 → 1.1.3 (its own version: release-images.yml builds it). The
+  release's images carry them.
+
+The bot ran these suites on this release before it was tagged: PHPUnit, Pint, Larastan and the API
+reference, `runtime/test`, `runtime/ci.sh test-api-product`, `ci/deps-check.sh
+go:runtime/gateway-auth`, `ci/deps-check.sh image:runtime/gateway-auth/Dockerfile`
+([run](https://github.com/BRF-Tech/runr/actions/runs/47539037612)).
+
 ## 0.7.13 → 0.7.14
 
 0.7.14 is a dependency release of 0.7.13, made by the dependency test bot: it moves one dependency

@@ -8,6 +8,21 @@ did not change says so.
 
 ## [Unreleased]
 
+## [0.7.15] - 2026-12-05
+
+### Upgrade notes
+
+- **A dependency release of 0.7.14: upgrading needs no step.** There is no database migration, the
+  images keep their names and nothing has to be set; only the dependency below changes. The CLI, the
+  Terraform provider and runr.sh stay those of 0.7.13. See
+  [docs/upgrade.md](docs/upgrade.md#0714--0715).
+
+### Changed
+
+- **Gateway-auth Go modules moved** (minor and patch updates): github.com/redis/go-redis/v9 v9.24.0
+  → v9.24.1, gateway-auth image 1.1.2 → 1.1.3 (its own version: release-images.yml builds it). The
+  release's images carry them.
+
 ## [0.7.14] - 2026-12-02
 
 ### Upgrade notes
@@ -5559,7 +5574,8 @@ Initial tagged release.
 - API gateways with routes, in-app notifications and support tickets.
 - Helm chart with a single-tenant / multi-tenant edition, an install form (`values.schema.json`), generated secrets and a Traefik ingress; a Docker Compose setup for development.
 
-[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.14...main
+[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.15...main
+[0.7.15]: https://github.com/brf-tech/runr/releases/tag/v0.7.15
 [0.7.14]: https://github.com/brf-tech/runr/releases/tag/v0.7.14
 [0.7.13]: https://github.com/brf-tech/runr/releases/tag/v0.7.13
 [0.7.12]: https://github.com/brf-tech/runr/releases/tag/v0.7.12

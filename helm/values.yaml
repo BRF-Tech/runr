@@ -563,7 +563,7 @@ runtimeCatalog:
 # API keys, JWT routes, plans and usage per consumer: the regions run gateway-auth, which the
 # region Traefik asks before every call of a key / JWT route. Empty values keep the defaults.
 apiProduct:
-  gatewayAuthImage: ""         # gateway-auth image the regions pull (default ghcr.io/brf-tech/runr/gateway-auth:1.1.2, ci.sh gateway-auth)
+  gatewayAuthImage: ""         # gateway-auth image the regions pull (default ghcr.io/brf-tech/runr/gateway-auth:1.1.3, ci.sh gateway-auth)
   callbackUrl: ""              # RunR's base URL as the regions reach it (default: the region agent's URL)
   syncSeconds: ""              # how often gateway-auth fetches changed keys / plans (default 10)
   onDemandSyncSeconds: ""      # least seconds between two fetches of a pod for a key it does not know (default 2; 0: none)
