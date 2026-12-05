@@ -18,6 +18,8 @@ did not change says so.
 - **Console npm packages: @playwright/test 1.65.2** (outside the constraint: @playwright/test 1.65.1
   → 1.65.2, outside `1.65.1` before; now `1.65.2` in vue/package.json). Nothing a release image
   ships changes: it lands on next.
+- **CI tool pins moved** (minor and patch updates, nothing a release image ships): terraform 1.17.2
+  → 1.17.3.
 
 ## [0.7.16] - 2026-12-13
 
