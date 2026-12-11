@@ -13,8 +13,8 @@ did not change says so.
 - **GitHub Actions pins moved** (minor and patch updates, nothing a release image ships):
   actions/setup-node v7.1.0 → v7.2.0.
 - **Terraform provider Go modules moved** (minor and patch updates, nothing a release image ships):
-  github.com/hashicorp/hc-install v0.10.0 → v0.10.1, golang.org/x/mod v0.41.0 → v0.43.0,
-  golang.org/x/tools v0.51.0 → v0.52.0.
+  golang.org/x/net v0.62.0 → v0.64.0, golang.org/x/crypto v0.58.0 → v0.60.0, golang.org/x/sync
+  v0.24.0 → v0.25.0, golang.org/x/text v0.43.0 → v0.44.0.
 - **Console npm packages: @playwright/test 1.65.2** (outside the constraint: @playwright/test 1.65.1
   → 1.65.2, outside `1.65.1` before; now `1.65.2` in vue/package.json). Nothing a release image
   ships changes: it lands on next.
