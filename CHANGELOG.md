@@ -24,6 +24,8 @@ did not change says so.
   transformers ==5.24.1 → 5.26.0, outside `==5.24.1` before; now `==5.26.0` in
   examples/ai/hf-python/weights/requirements.txt). Nothing a release image ships changes: it lands
   on next.
+- **CLI Go modules moved** (minor and patch updates, nothing a release image ships):
+  golang.org/x/sys v0.50.0 → v0.51.0, golang.org/x/term v0.48.0 → v0.49.0.
 
 ## [0.7.16] - 2026-12-13
 
