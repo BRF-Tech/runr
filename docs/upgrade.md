@@ -87,6 +87,34 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.15 → 0.7.16
+
+0.7.16 is a dependency release of 0.7.15, made by the dependency test bot: it moves 3 dependencies
+and nothing else. There is no database migration, the images keep their names, and nothing has to be
+set ([Procedure](#procedure)). The CLI, the Terraform provider and runr.sh stay those of 0.7.13.
+
+**A new major version moves: Dockerfile base images: ghcr.io/aquasecurity/trivy 0.77.0; Console npm
+packages: cronstrue 3.68.0.** RunR itself needs no step for it; what an installed region does (the
+step that moves its chart or image, and anything else it must know) is in its line.
+
+- **Dockerfile base images: ghcr.io/aquasecurity/trivy 0.77.0** (outside the constraint:
+  ghcr.io/aquasecurity/trivy 0.76.2 → 0.77.0, outside `0.76` before; now `0.77.0` in
+  runtime/supply-chain/Dockerfile). The images build on the new base; an installed region needs no
+  step.
+- **Console npm packages moved** (minor and patch updates): @lucide/vue 1.85.0 → 1.91.0, @sentry/vue
+  11.22.0 → 11.27.0, @vitejs/plugin-vue 6.1.0 → 6.1.1, axios 1.21.1 → 1.22.0, dompurify 3.5.0 →
+  3.5.1, eslint 10.16.0 → 10.17.0, flag-icons 7.6.0 → 7.8.0, jsdom 31.0.1 → 31.2.0 and 57 more. The
+  release's images carry them.
+- **Console npm packages: cronstrue 3.68.0** (outside the constraint: cronstrue 3.51.0 → 3.68.0,
+  outside `3.51.0` before; now `3.68.0` in vue/package.json). The release's images carry it; an
+  installed region needs no step.
+
+The bot ran these suites before the release was tagged, each bump's own on that bump alone and all
+of them on this release: PHPUnit, Pint, Larastan and the API reference, `runtime/test`,
+`runtime/ci.sh test-supply-chain`, `ci/deps-check.sh image:runtime/supply-chain/Dockerfile`, the
+console's lint, unit tests and build (`ui-tests.yml`), the console against the dev stack
+(`ui-stack-suite.yml`) ([run](https://github.com/BRF-Tech/runr/actions/runs/49035973403)).
+
 ## 0.7.14 → 0.7.15
 
 0.7.15 is a dependency release of 0.7.14, made by the dependency test bot: it moves one dependency

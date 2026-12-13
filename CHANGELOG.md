@@ -8,6 +8,32 @@ did not change says so.
 
 ## [Unreleased]
 
+## [0.7.16] - 2026-12-13
+
+### Upgrade notes
+
+- **A dependency release of 0.7.15: upgrading needs no step.** There is no database migration, the
+  images keep their names and nothing has to be set; only the 3 dependencies below change. The CLI,
+  the Terraform provider and runr.sh stay those of 0.7.13. See
+  [docs/upgrade.md](docs/upgrade.md#0715--0716).
+- **A new major version moves: Dockerfile base images: ghcr.io/aquasecurity/trivy 0.77.0; Console
+  npm packages: cronstrue 3.68.0.** RunR itself needs no step for it; what an installed region does
+  (the step that moves its chart or image, and anything else it must know) is in its line.
+
+### Changed
+
+- **Dockerfile base images: ghcr.io/aquasecurity/trivy 0.77.0** (outside the constraint:
+  ghcr.io/aquasecurity/trivy 0.76.2 → 0.77.0, outside `0.76` before; now `0.77.0` in
+  runtime/supply-chain/Dockerfile). The images build on the new base; an installed region needs no
+  step.
+- **Console npm packages moved** (minor and patch updates): @lucide/vue 1.85.0 → 1.91.0, @sentry/vue
+  11.22.0 → 11.27.0, @vitejs/plugin-vue 6.1.0 → 6.1.1, axios 1.21.1 → 1.22.0, dompurify 3.5.0 →
+  3.5.1, eslint 10.16.0 → 10.17.0, flag-icons 7.6.0 → 7.8.0, jsdom 31.0.1 → 31.2.0 and 57 more. The
+  release's images carry them.
+- **Console npm packages: cronstrue 3.68.0** (outside the constraint: cronstrue 3.51.0 → 3.68.0,
+  outside `3.51.0` before; now `3.68.0` in vue/package.json). The release's images carry it; an
+  installed region needs no step.
+
 ## [0.7.15] - 2026-12-05
 
 ### Upgrade notes
@@ -5574,7 +5600,8 @@ Initial tagged release.
 - API gateways with routes, in-app notifications and support tickets.
 - Helm chart with a single-tenant / multi-tenant edition, an install form (`values.schema.json`), generated secrets and a Traefik ingress; a Docker Compose setup for development.
 
-[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.15...main
+[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.16...main
+[0.7.16]: https://github.com/brf-tech/runr/releases/tag/v0.7.16
 [0.7.15]: https://github.com/brf-tech/runr/releases/tag/v0.7.15
 [0.7.14]: https://github.com/brf-tech/runr/releases/tag/v0.7.14
 [0.7.13]: https://github.com/brf-tech/runr/releases/tag/v0.7.13

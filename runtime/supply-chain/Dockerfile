@@ -6,7 +6,7 @@
 #   mirror-db  Trivy vulnerability DBs copied into the region registry (offline scanning)
 #
 # Release binaries are verified against the checksums file of their release.
-ARG TRIVY_VERSION=0.76.2
+ARG TRIVY_VERSION=0.77.0
 
 FROM --platform=$BUILDPLATFORM ghcr.io/brf-tech/runr/reqs/alpine:3.24 AS tools
 ARG TARGETARCH
