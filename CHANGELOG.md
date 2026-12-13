@@ -26,6 +26,8 @@ did not change says so.
   on next.
 - **CLI Go modules moved** (minor and patch updates, nothing a release image ships):
   golang.org/x/sys v0.50.0 → v0.51.0, golang.org/x/term v0.48.0 → v0.49.0.
+- **Sandbox SDK (Node) npm packages moved** (minor and patch updates, nothing a release image
+  ships): @types/node 26.6.11 → 26.6.12.
 
 ## [0.7.16] - 2026-12-13
 
