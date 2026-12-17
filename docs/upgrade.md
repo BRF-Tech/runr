@@ -87,6 +87,60 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.16 → 0.7.17
+
+0.7.17 carries upstream security fixes: the API image is built on PHP 8.3.38 and FrankenPHP 1.14.2,
+and the API's Composer packages and the region agent's Go modules move to their fixed releases.
+There is no database migration, the images keep their names, and nothing has to be set
+([Procedure](#procedure)). The region Job moves the region agent and the event gateway to 0.7.17
+([Order of operations](#order-of-operations)); a region that pulls through a mirror of its own needs
+`agent:0.7.17` and `queue-consumer:0.7.17` there before the upgrade. The CLI, the Terraform provider
+and runr.sh move from 0.7.13 to 0.7.17.
+
+- **The API image is built on PHP 8.3.38** (FrankenPHP 1.14.2), PHP's security release of
+  2026-12-17, and FrankenPHP 1.14.2 fixes FrankenPHP's advisories of 2026-12-03; the advisories are
+  listed in CHANGELOG.md. The build fails on an older PHP (`PHP_MIN_VERSION=8.3.38`), and the base
+  is `ghcr.io/brf-tech/runr/reqs/frankenphp:1.14.2-php8.3-alpine`. The API, Horizon, the scheduler
+  and Reverb restart once on it.
+- **The API's Composer packages move to their security releases**: laravel/framework 12.77.0, the
+  Symfony components 7.4.27, guzzlehttp/guzzle 7.19.1 and the packages they need
+  ([#117](https://github.com/brf-tech/runr/issues/117)). SAML sign-in moves to onelogin/php-saml
+  4.6.0 on robrichards/xmlseclibs 4.0.2 (every xmlseclibs before 4.0 carries advisories, a
+  signature-verification bypass among them); laravel/socialite stays at 5.30.0, because xmlseclibs 4
+  needs phpseclib 3. Nothing has to be set for SAML or OAuth sign-in.
+- **The region agent's and the event gateway's Go modules**: golang.org/x/net v0.64.0
+  (GO-2026-7051) in both, and the agent's Kubernetes client (k8s.io/client-go, api and
+  apimachinery) v0.38.0 ([#118](https://github.com/brf-tech/runr/issues/118)); the region Job rolls
+  `agent:0.7.17` and `queue-consumer:0.7.17` out as in every release.
+- **A PHP function that requires predis/predis 2 fails its next build.** Composer 2.9 and newer, in
+  which a PHP function's dependencies install, refuse a release a security advisory names, and
+  PKSA-b567-hr8h-6y87 names every predis up to 3.7.0. Change such a function's `composer.json` to
+  `"predis/predis": "^3.8.1"` (`Predis\Client` is the same in 3.x) before its next deploy; running
+  versions keep running. A new PHP function's dependency file asks for `^3.8.1` now.
+- **PHP functions** take the same PHP releases from the runtime patch feed, not from this release:
+  the `exec-php` images 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1 are critical patches with a
+  deadline of 168 hours.
+- **The CLI and the Terraform provider 0.7.17** are built with newer Go modules (the CLI's
+  golang.org/x/sys v0.51.0 and golang.org/x/term v0.49.0; the provider's golang.org/x/net v0.64.0
+  and golang.org/x/crypto v0.60.0 among them); the CLI is 0.7.5's code and the provider's resources
+  and data sources are the ones of 0.6.10.
+
+From 0.7.13 to 0.7.15, upgrade straight to 0.7.17: [0.7.13 → 0.7.14](#0713--0714), [0.7.14 →
+0.7.15](#0714--0715) and [0.7.15 → 0.7.16](#0715--0716) are dependency releases without a step of
+their own; a region that pulls through a mirror of its own needs `gateway-auth:1.1.3` and
+`supply-chain:1.1.5` there as well. From 0.7.12, upgrade straight to 0.7.17 too
+([0.7.12 → 0.7.13](#0712--0713)). From 0.7.11 or earlier, upgrade straight to 0.7.17 and read
+[0.7.11 → 0.7.12](#0711--0712) first: 0.7.12 is a security release for projects reached only
+through their gateway, and the region Job of the upgrade closes an own address an earlier release
+opened.
+
+### Back to 0.7.16
+
+A `helm rollback` (`helm history runr -n runr` lists the revisions); nothing runs on the database,
+and the region Job of the rollback moves the region agent and the event gateway back to 0.7.16. The
+API is back on PHP 8.3.37 and the Composer packages this release replaced, with the advisories they
+carry, so go back only for as long as it takes to upgrade again. **Never uninstall** to go back.
+
 ## 0.7.15 → 0.7.16
 
 0.7.16 is a dependency release of 0.7.15, made by the dependency test bot: it moves 3 dependencies

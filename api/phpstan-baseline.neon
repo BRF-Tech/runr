@@ -789,7 +789,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Models\\User\:\:\$is_admin\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: Modules/Tenancy/app/Services/TenancyLoginService.php
 
 		-
@@ -1364,6 +1364,12 @@ parameters:
 
 		-
 			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\Version\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: app/Http/Controllers/Api/ProjectSecurityController.php
+
+		-
+			message: '#^Using nullsafe property access on non\-nullable type App\\Models\\RegionSupplyChainSetting\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1
 			path: app/Http/Controllers/Api/ProjectSecurityController.php
@@ -2659,6 +2665,12 @@ parameters:
 			path: app/Mcp/Prompts/PromptRegistry.php
 
 		-
+			message: '#^Strict comparison using \!\=\= between ''''\|non\-falsy\-string and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Mcp/Prompts/PromptRegistry.php
+
+		-
 			message: '#^Left side of && is always true\.$#'
 			identifier: booleanAnd.leftAlwaysTrue
 			count: 1
@@ -2675,6 +2687,12 @@ parameters:
 			identifier: arrayValues.list
 			count: 1
 			path: app/Mcp/Support/McpAudit.php
+
+		-
+			message: '#^Offset ''build_status'' on non\-empty\-array on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Mcp/Tools/Catalog/Deployments/Rollback.php
 
 		-
 			message: '#^Offset ''status'' on non\-empty\-array\<mixed\> on left side of \?\? always exists and is not nullable\.$#'
@@ -2935,6 +2953,12 @@ parameters:
 			path: app/Rules/WithinResourceLimit.php
 
 		-
+			message: '#^Strict comparison using \!\=\= between string and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/AgentMessageHandler.php
+
+		-
 			message: '#^Match expression does not handle remaining value\: string$#'
 			identifier: match.unhandled
 			count: 1
@@ -2961,6 +2985,12 @@ parameters:
 		-
 			message: '#^Strict comparison using \!\=\= between mixed and null will always evaluate to true\.$#'
 			identifier: notIdentical.alwaysTrue
+			count: 2
+			path: app/Services/Ai/Hub/HubClient.php
+
+		-
+			message: '#^Offset ''gated'' on non\-empty\-array on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
 			count: 1
 			path: app/Services/Ai/Hub/HubClient.php
 
@@ -3187,6 +3217,12 @@ parameters:
 			path: app/Services/Bindings/BindingManager.php
 
 		-
+			message: '#^Right side of && is always true\.$#'
+			identifier: booleanAnd.rightAlwaysTrue
+			count: 1
+			path: app/Services/Bindings/BindingManager.php
+
+		-
 			message: '#^Offset ''instances'' on array\{bytes\: int, instances\: int\} on left side of \?\? always exists and is not nullable\.$#'
 			identifier: nullCoalesce.offset
 			count: 1
@@ -3317,6 +3353,12 @@ parameters:
 			identifier: match.unhandled
 			count: 1
 			path: app/Services/GitDeploy/VersionImporter.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between non\-empty\-string and null will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: app/Services/GlobalDns/GlobalTlsManifests.php
 
 		-
 			message: '#^Call to function is_string\(\) with string will always evaluate to true\.$#'
@@ -3625,6 +3667,18 @@ parameters:
 			path: app/Services/RegionMigrateService.php
 
 		-
+			message: '#^Offset ''kind'' on array\{kind\: string, reason\: string, email\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/RegionReconcile/Steps/CertManagerStep.php
+
+		-
+			message: '#^Offset ''reason'' on array\{kind\: string, reason\: string, email\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: app/Services/RegionReconcile/Steps/CertManagerStep.php
+
+		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$build_image\.$#'
 			identifier: property.notFound
 			count: 3
@@ -3689,6 +3743,12 @@ parameters:
 			identifier: arrayValues.list
 			count: 1
 			path: app/Services/Sandboxes/Exec/ExecScript.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between int\<0, max\> and null will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: app/Services/Sandboxes/Exec/MarkerFilter.php
 
 		-
 			message: '#^Access to an undefined property Modules\\Tenancy\\Models\\Tenant\:\:\$slug\.$#'

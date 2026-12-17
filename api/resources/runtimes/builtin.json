@@ -214,7 +214,7 @@
             },
             "dependencies": {
                 "file": "composer.json",
-                "template": "{\"require\":{\"predis/predis\":\"^2.0\"}}",
+                "template": "{\"require\":{\"predis/predis\":\"^3.8.1\"}}",
                 "image": "ghcr.io/brf-tech/runr/reqs/composer:latest",
                 "install": "cd /build/code && {if:semver}composer config platform.php {semver} && {end}composer install --no-dev --no-interaction",
                 "copy": [

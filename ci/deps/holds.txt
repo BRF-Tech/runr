@@ -32,6 +32,13 @@ pypi-example-workflows runr-workflows * RunR's own Workflow SDK (sdk/python): th
 # spin-go-sdk v2: v3 and newer build with componentize-go, which needs WASIp3 in Go itself
 # (golang/go#76775). Burak's decision (#31, RunR 0.7.0): they move once a Go release ships it
 go-example-wasm github.com/spinframework/spin-go-sdk/v2 * spin-go-sdk v3 and newer build with componentize-go, which needs WASIp3 support in Go itself (golang/go#76775): examples/wasm/go stays on TinyGo and spin-go-sdk v2 until a Go release ships it (#31)
+# The API's SAML sign-in needs robrichards/xmlseclibs 4.0.1 or newer (every release before 4.0.0
+# has the advisories of 2026-08-24; onelogin/php-saml 4.4.1 and newer require ^4.0), and every
+# such xmlseclibs, 5.0.0 included, requires phpseclib ^3; laravel/socialite 5.30.1 and newer
+# require phpseclib ^4. Socialite stays on 5.30.0 until xmlseclibs takes phpseclib 4 (or
+# socialite phpseclib 3 again); RunR's drivers are stateless and get absolute callback URLs, so
+# 5.31-5.33 change nothing it uses
+composer-api laravel/socialite >=5.30.1 laravel/socialite 5.30.1 and newer require phpseclib ^4, which no robrichards/xmlseclibs without the 2026-08-24 advisories takes (4.0.1+ and 5.0.0 require phpseclib ^3; onelogin/php-saml 4.4.1+ requires xmlseclibs ^4.0): a person moves socialite once xmlseclibs takes phpseclib 4
 # kata-deploy 4.4.0 (measured on RunR 0.7.8's final test, Kind with /dev/kvm): QEMU cannot start
 # while a Cloud Hypervisor VM on the node holds the shared guest image; 4.3.1 runs both (ci.sh
 # test-sandbox-api, SANDBOX_KATA=1 RUNR_E2E_SANDBOX_CASES=kata: 13/13 on 4.3.1, 11/13 twice on

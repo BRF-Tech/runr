@@ -32,7 +32,8 @@
 #   - one run, one release: the green bumps are made again one after the other on the tag (an
 #     urgent one first, then by issue), with one release commit (a trailer and a changelog line
 #     each, the notes and the tags name all), tested together with the union of their suites; a red
-#     one is left out, a group the tag's bump does not know is held; the bumps of next only land in
+#     one is left out, a group the tag's bump does not know is held (a release outside a
+#     constraint: a tag whose bump-packages.sh has no bump_outside); the bumps of next only land in
 #     one fast-forward; a re-make that is not mechanical stops the batch, a combined tree that fails
 #     a suite releases the largest prefix whose suites passed; a moved base tests the batch again;
 #   - the attribution rule: the bot's commits only outside vue/ and landing/, without
@@ -944,6 +945,31 @@ bash "$root/ci/deps-run.sh" actions "$dir" https://example.test/run/4 1 --dry-ru
 [ ! -s "$dir/actions" ] || fail "a dry run has actions: $(cat "$dir/actions")"
 grep -qF '**Dry run: traefik 2.0.1 passed on v1.2.3 and would be RunR 1.2.4**' "$dir/comments/20.md" || fail "the dry run's comment: $(cat "$dir/comments/20.md")"
 echo "ok - the issues: released (label, comment, close), failed (label, what is done, how to resume), moved (tested again, at most three in a row); a green bump that waits gets a comment and no label, no dispatch; a dry run acts on none"
+
+# --- what the tag's bump knows: a release outside a constraint ----------------------------------------
+# <group>--<package> needs bump_outside in the tag's ci/deps/bump-packages.sh, read whole: here the
+# file runs on far past the function, longer than a pipe holds (`git show … | grep -q` under pipefail
+# took git's SIGPIPE for "cannot move a constraint yet")
+kr="$tmp/knows"
+git init -q -b main "$kr"
+mkdir -p "$kr/ci/deps"
+printf '%s\n' 'DEPS_PKG=(' '  "npm-vue|npm|vue|ui|console npm packages|auto|ui +ui-stack"' ')' > "$kr/ci/deps/packages.sh"
+{ printf '%s\n' 'bump_outside() {' '  :' '}'; seq -f '# line %g of the rest of the file' 1 8000; } > "$kr/ci/deps/bump-packages.sh"
+(cd "$kr" && git add -A && git commit -q -m "a bump that moves a constraint")
+seq -f '# line %g of the rest of the file' 1 8000 > "$kr/ci/deps/bump-packages.sh"
+(cd "$kr" && git commit -q -am "a bump from before bump_outside")
+(
+  DEPS_ROOT="$root"
+  # shellcheck source=ci/deps/lib.sh
+  source "$root/ci/deps/lib.sh"
+  eval "$(sed -n '/^knows() {/,/^}/p' "$root/ci/deps-run.sh")"
+  [ "$(git -C "$kr" show HEAD~1:ci/deps/bump-packages.sh | wc -c)" -gt 200000 ] || fail "the fixture's bump-packages.sh is shorter than two pipes"
+  knows "$kr" HEAD~1 npm-vue--vite || fail "a tag whose bump has bump_outside does not know npm-vue--vite"
+  knows "$kr" HEAD~1 npm-vue || fail "a tag does not know a group of its packages.sh"
+  ! knows "$kr" HEAD npm-vue--vite || fail "a tag whose bump has no bump_outside knows npm-vue--vite"
+  ! knows "$kr" HEAD~1 composer-api || fail "a tag knows a group its packages.sh has no row of"
+)
+echo "ok - what the tag's bump knows: a group of its packages.sh; a release outside a constraint only with bump_outside, found in a bump-packages.sh longer than a pipe holds"
 
 # --- one run, one release: three green bumps, a red one, a group the tag does not know, two of next --
 # fresh NAME — the origin and the public repository as the fixture made them, a clone of the origin

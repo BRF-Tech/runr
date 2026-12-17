@@ -8,7 +8,7 @@
 # <FrankenPHP version>-php<PHP version>-alpine on PHP_MIN_VERSION or later, or the floating
 # 1-php8.3-alpine while upstream has none on it; the guard of the runtime stage refuses an older
 # PHP either way.
-ARG FRANKENPHP_TAG=1.14.0-php8.3-alpine
+ARG FRANKENPHP_TAG=1.14.2-php8.3-alpine
 
 # ─── Stage 1: Composer dependencies ──────────────────────────────────────────
 FROM ghcr.io/brf-tech/runr/reqs/composer:2.7 AS vendor
@@ -36,13 +36,16 @@ LABEL org.opencontainers.image.title="RunR API (development)" \
       org.opencontainers.image.vendor="BRF Teknoloji" \
       org.opencontainers.image.source="https://github.com/BRF-Tech/runr"
 
-# The oldest PHP the image may ship: the PHP 8.3 release of 2026-11-19, which fixes
-# CVE-2026-129289, CVE-2026-115560, CVE-2026-126714 and CVE-2026-129496 among others
-# (https://www.php.net/archive/2026.php#2026-11-19-2), after 8.3.36 fixed CVE-2026-109618 and
-# CVE-2026-109619; Dockerfile.prod has the same. The build fails when the base image's PHP is
-# older, or is on another branch than PHP_MIN_VERSION (a base on a new PHP branch sets that
-# branch's fixed release here).
-ARG PHP_MIN_VERSION=8.3.37
+# The oldest PHP the image may ship: the PHP 8.3 security release of 2026-12-17, whose 15
+# advisories include CVE-2026-151070 (SQL injection through mysqlnd's gb18030 escaping),
+# CVE-2026-128988 (command injection through shell escaping with legacy charsets), CVE-2026-150691
+# (OPcache JIT memory corruption) and CVE-2026-150185 (shell escaping that hangs requests on ZTS
+# builds, which FrankenPHP's are) (https://www.php.net/archive/2026.php#2026-12-17-1), after
+# 8.3.37 (CVE-2026-129289, CVE-2026-115560, CVE-2026-126714, CVE-2026-129496) and 8.3.36
+# (CVE-2026-109618, CVE-2026-109619); Dockerfile.prod has the same. The build fails when the base
+# image's PHP is older, or is on another branch than PHP_MIN_VERSION (a base on a new PHP branch
+# sets that branch's fixed release here).
+ARG PHP_MIN_VERSION=8.3.38
 RUN php -r '$min = $argv[1] ?? ""; \
         $branch = implode(".", array_slice(explode(".", $min), 0, 2)) . "."; \
         exit(str_starts_with(PHP_VERSION, $branch) && version_compare(PHP_VERSION, $min, ">=") ? 0 : 1);' \

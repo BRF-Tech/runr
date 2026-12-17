@@ -41,7 +41,8 @@
 #     installed at its version with package.json put back, one that does not move at all goes to a
 #     person; a bump that moves Playwright runs ui-stack, also on next; the finding's own updates
 #     come first in the changelog line, the commit and the summary; go moves go.mod and go.sum
-#     and the image's own version; an Actions pin moves
+#     and the image's own version (release-images read to its end: its writer pauses after the
+#     line); an Actions pin moves
 #     its commit and comment on next only; a Dockerfile base moves its tag and digest and the own
 #     version of its image;
 #   - a bump of next only is made and tested on next and lands on the origin's next alone, a
@@ -291,13 +292,16 @@ done
 printf 'ARG VERSION=1.0.0\nFROM ghcr.io/brf-tech/runr/reqs/alpine:3.21\nARG VERSION=1.0.0\n' > "$repo/runtime/gateway-auth/Dockerfile"
 printf 'ARG TRIVY_VERSION=0.58.1\nFROM ghcr.io/aquasecurity/trivy:${TRIVY_VERSION}\n' > "$repo/runtime/supply-chain/Dockerfile"
 printf 'ARG RUST_IMAGE=ghcr.io/brf-tech/runr/reqs/rust:1.95.0-slim-bookworm@sha256:%064d\nFROM ${RUST_IMAGE} AS rust\nFROM ghcr.io/brf-tech/runr/reqs/alpine:3.21\n' 1 > "$repo/runtime/wasm-shim-spin/Dockerfile"
-# the release's images, as runtime/ci.sh release-images lists them (gateway-auth's own version)
+# the release's images, as runtime/ci.sh release-images lists them (gateway-auth's own version); a
+# pause after gateway-auth's line, then more lines: a bump that stops reading at its match (`… |
+# grep -q` under pipefail) gets the writer's SIGPIPE and takes the moved tag for a missing one
 mkdir -p "$repo/runtime" "$repo/api/config" "$repo/docs"
 cat > "$repo/runtime/ci.sh" <<'EOF'
 #!/usr/bin/env bash
 d="$(dirname "$0")"
 [ "$1" = release-images ] || exit 0
 echo "ghcr.io/brf-tech/runr/gateway-auth:$(sed -n 's/^ARG VERSION=//p' "$d/gateway-auth/Dockerfile" | head -n 1)"
+sleep 0.3
 source "$d/lib/test-supply-chain.sh"
 supply_chain_image_tag
 EOF

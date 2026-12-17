@@ -102,7 +102,7 @@ PY, $userId, 'Add logging and third exclamation mark');
         return match ($runtime) {
             'python' => "redis>=5.0\n",
             'nodejs' => '{"dependencies":{"ioredis":"^5"}}',
-            'php' => '{"require":{"predis/predis":"^2.0"}}',
+            'php' => '{"require":{"predis/predis":"^3.8.1"}}',
             default => '',
         };
     }

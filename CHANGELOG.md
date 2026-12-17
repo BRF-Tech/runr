@@ -8,6 +8,34 @@ did not change says so.
 
 ## [Unreleased]
 
+## [0.7.17] - 2026-12-18
+
+### Upgrade notes
+
+- **Upgrading from 0.7.16 needs no migration and no new value.** The API, Horizon, the scheduler
+  and Reverb restart once on the new image (PHP 8.3.38 on FrankenPHP 1.14.2, the new Composer
+  packages), and the region Job moves the region agent and the event gateway (`agent`,
+  `queue-consumer`) to 0.7.17 as in every release. A region that pulls through a mirror of its own
+  needs `agent:0.7.17` and `queue-consumer:0.7.17` there first ([0.7.16 → 0.7.17 in
+  upgrade.md](docs/upgrade.md#0716--0717)).
+- **A PHP function whose `composer.json` requires predis/predis 2 fails its next build**: Composer
+  refuses every predis up to 3.7.0 (PKSA-b567-hr8h-6y87). Change it to `"predis/predis": "^3.8.1"`
+  before its next deploy; running versions keep running.
+- **PHP functions take the same PHP releases from the runtime patch feed, not from this release.**
+  The `exec-php` images 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1 are critical patches with a
+  deadline of 168 hours; an installation that follows the feed moves its PHP functions to them by
+  itself.
+- **From 0.7.13 to 0.7.15, upgrade straight to 0.7.17.** 0.7.14, 0.7.15 and 0.7.16 are dependency
+  releases without a step of their own; they moved gateway-auth to 1.1.3 and the supply-chain image
+  to 1.1.5, which a region that pulls through a mirror of its own needs there as well. The CLI, the
+  Terraform provider and runr.sh move from 0.7.13 to 0.7.17.
+- **From 0.7.12, upgrade straight to 0.7.17 as well; from 0.7.11 or earlier, read [0.7.11 →
+  0.7.12](docs/upgrade.md#0711--0712) first:** 0.7.12 is a security release for projects reached
+  only through their gateway, and the region Job of the upgrade closes an own address an earlier
+  release opened.
+- **Back to 0.7.16 is a `helm rollback`**; nothing runs on the database. It brings back PHP 8.3.37
+  and the Composer packages and Go modules this release replaces, with their advisories.
+
 ### Changed
 
 - **GitHub Actions pins moved** (minor and patch updates, nothing a release image ships):
@@ -28,6 +56,96 @@ did not change says so.
   golang.org/x/sys v0.50.0 → v0.51.0, golang.org/x/term v0.48.0 → v0.49.0.
 - **Sandbox SDK (Node) npm packages moved** (minor and patch updates, nothing a release image
   ships): @types/node 26.6.11 → 26.6.12.
+
+### Fixed
+
+- **The dependency test bot reads a list whole before it searches it.** Under `pipefail`,
+  `… | grep -q` fails when grep stops at its match while the command before it still writes
+  (SIGPIPE, 141). The bump of an image's own version could refuse its own new tag ("runtime/ci.sh
+  release-images does not list …"; `runtime/test/deps_scope_test.sh` failed so once on an
+  unchanged tree), and a release outside a constraint could be held as "the last release's bot
+  cannot move a constraint yet" once the tag's `ci/deps/bump-packages.sh` runs on longer than a
+  pipe holds past `bump_outside()`. Both read the output first and search it after. The tests'
+  release-images now pauses after the line the bump looks for, and the check of the tag's bump
+  reads a file longer than two pipes.
+- **The e2e's PHP FaaS case and the demo region's PHP projects require predis/predis ^3.8.1.**
+  Composer 2.9 and newer, the `composer:latest` image a PHP function's dependencies install in,
+  refuses a release that a security advisory names, and PKSA-b567-hr8h-6y87 (GHSA-8hxw-46gv-qcm9,
+  quadratic-time parsing of MONITOR events) names every predis/predis up to 3.7.0, all of 2.x
+  included: `{"require":{"predis/predis":"^2.0"}}` no longer resolves. The e2e's
+  `faas-php-8.6-http` failed its build so ("exit status 2"), and so would the demo region's PHP
+  contact form and the demo's seeded PHP versions. They require `^3.8.1` now (3.8.1 also fixes
+  PKSA-2579-w4mt-p2q2); the contact form's `Predis\Client` and `executeRaw()` are the same in 3.x.
+  A PHP function whose own `composer.json` requires predis 2 fails its next build the same way
+  until it requires 3.8.1 or newer.
+- **A new PHP function's dependency file requires predis/predis ^3.8.1** (it was `^2.0`, which no
+  longer resolves, above): the PHP runtime's manifest of BRF-Tech/runr-runtimes moved, and
+  installations that read the signed runtime catalog get it from there; the bundled catalog
+  (`api/resources/runtimes/builtin.json`, the fallback without the catalog) carries it now.
+
+### Security
+
+- **The API image is built on PHP 8.3.38** (FrankenPHP 1.14.2), the PHP security release of
+  2026-12-17. Its 15 advisories include SQL injection through mysqlnd's gb18030 escaping
+  (CVE-2026-151070), command injection through shell escaping with legacy charsets
+  (CVE-2026-128988), OPcache JIT memory corruption (CVE-2026-150691) and shell escaping that hangs
+  requests on ZTS builds, which FrankenPHP's are (CVE-2026-150185). The build fails on an older
+  PHP (`PHP_MIN_VERSION=8.3.38`). The FrankenPHP base is the exact tag `1.14.2-php8.3-alpine` of
+  the reqs mirror (it was `1.14.0-php8.3-alpine`): upstream ships PHP 8.3.38 only on FrankenPHP
+  1.14.2, which also fixes FrankenPHP's advisories of 2026-12-03 (GHSA-h69m-723r-5w86,
+  GHSA-2v8j-j26h-cpx5, GHSA-hg2f-3j3f-v3r3).
+- **The PHP functions' runtime images carry the same PHP releases** (BRF-Tech/runr-runtimes):
+  `exec-php` 8.2.37, 8.3.38, 8.4.29, 8.5.14 and 8.6.1 are critical patches in the patch feed,
+  with a deadline of 168 hours. Installations that follow the feed move to them without a RunR
+  release.
+- **SAML sign-in checks responses with robrichards/xmlseclibs 4** (onelogin/php-saml 4.3.2 → 4.6.0,
+  xmlseclibs 3.1.5 → 4.0.2). Every xmlseclibs before 4.0.0 has the 7 advisories of 2026-08-24: a
+  signature verification bypass through XML entity references (PKSA-jw3d-1qpm-mz68), signature
+  forgery through RSA-to-HMAC key confusion (PKSA-z2rb-kv94-fmmm), Bleichenbacher and CBC padding
+  oracles on encrypted XML (PKSA-qm13-mzrz-mrcy, PKSA-s8y7-2chw-1rg9), a timing side channel in
+  HMAC-SHA1 verification (PKSA-6tmd-gxtt-h199), a denial of service through XPath injection in
+  transforms (PKSA-b8d5-f8d4-sfzq) and XXE on PHP before 8.0 (PKSA-3ppy-xmkz-gb4w). xmlseclibs 4
+  requires phpseclib 3: phpseclib 4.0.4 → 3.0.59 (no advisory), and laravel/socialite v5.33.0 →
+  v5.30.0, its last release on phpseclib 3. What socialite 5.31 to 5.33 add does not reach RunR
+  (Guzzle 8, relative callback URLs, a check of a non-string `state`): its OAuth drivers are
+  stateless, get absolute callback URLs, and RunR checks the state itself. A hold in
+  `ci/deps/holds.txt` keeps the dependency test bot from moving socialite until xmlseclibs takes
+  phpseclib 4.
+- **API Composer packages moved for their advisories** (42 packages with the SAML ones above,
+  `composer update … --with-all-dependencies`): laravel/framework v12.74.0 → v12.77.0 (9 advisories,
+  among them operator injection through the two-argument `whereRelation()`, `wherePivot()` and
+  `whereNot()` (PKSA-t3j2-z489-s8s7), trusted proxies' X-Forwarded-Prefix in generated URLs and
+  password-reset mail (PKSA-wc5q-4dzj-9kcd, PKSA-3hwq-8887-7jyg, PKSA-xdzw-wz88-g4fr), an
+  open-redirect bypass of `enforceSameOrigin()` (PKSA-h3t8-9js4-fnmt) and validation bypasses and
+  denial of service through `distinct` and wildcard messages (PKSA-8xww-thk8-8pd2,
+  PKSA-9k58-88tz-n56v, PKSA-72qz-99bg-gc1h, PKSA-5dj2-fd25-jhbd)); Symfony 7.4.27 (26 CVEs of
+  http-foundation, http-kernel, routing, mailer, mime, psr-http-message-bridge and error-handler,
+  CVE-2026-149601 to CVE-2026-151733, among them forwarded headers that let a client choose its IP
+  (CVE-2026-149602, CVE-2026-149622), routes that bypass `access_control` (CVE-2026-149619,
+  CVE-2026-149620), multipart uploads that point to any server file (CVE-2026-149603) and SMTP
+  commands through bare line feeds (CVE-2026-149610)); guzzlehttp/guzzle 7.17.0 → 7.19.1 (a `Proxy`
+  request header taken as the HTTP proxy on CLI application servers, response header lines misread,
+  proxy credentials sent to tunneled origins: PKSA-m2sm-vwsc-j9wy, PKSA-3vmw-783p-b41f,
+  PKSA-qbjw-g7cw-56zd); laminas/laminas-diactoros 3.9.0 → 3.9.2 (CR/LF in a URI host,
+  PKSA-yzqp-9p72-qzk2); nesbot/carbon 3.15.1 → 3.15.2 (quadratic time, CVE-2026-140253,
+  CVE-2026-141398); laravel/octane v2.26.0 → v2.28.0 (PKSA-sqnj-v6c4-1jbt, in Swoole's static file
+  handler, which RunR does not run: it serves with FrankenPHP); laravel/pint v1.30.4 → v1.30.7
+  (PKSA-dsy9-9bhh-pkx6, a development tool). With them laravel/reverb v1.15.0,
+  socialiteproviders/microsoft 4.14.1, firebase/php-jwt v7.3.1, guzzlehttp/psr7 2.13.8,
+  league/commonmark 2.10.14, monolog/monolog 3.14.0, larastan v3.16.0 and phpstan 2.4.0. The lock
+  still installs on PHP 8.2, the floor of `api/composer.json` that CI tests on; `composer audit`
+  reports nothing. The release's images carry them.
+- **Region agent Go modules moved for GO-2026-7051** (CVE-2026-97044: golang.org/x/net/idna spends
+  excessive CPU converting a long, invalid hostname): golang.org/x/net v0.62.0 → v0.64.0, with
+  k8s.io/api, k8s.io/apimachinery and k8s.io/client-go v0.37.3 → v0.38.0 and their modules
+  (golang.org/x/oauth2 v0.36.0 → v0.37.0, golang.org/x/sys v0.49.0 → v0.50.0, golang.org/x/term
+  v0.47.0 → v0.48.0, golang.org/x/text v0.43.0 → v0.44.0, golang.org/x/time v0.15.0 → v0.16.0,
+  sigs.k8s.io/structured-merge-diff v6.4.2 → v7.0.1 and 25 more). The agent needs no code change
+  for client-go 0.38. The standard library's part of the advisory is fixed in Go 1.27.5, which the
+  agent and queue consumer images build with (`golang:1.27-alpine`). The release's images carry
+  them.
+- **Queue consumer: golang.org/x/net v0.64.0 for GO-2026-7051** (from v0.62.0), with
+  golang.org/x/crypto v0.59.0 → v0.60.0, which it requires. The release's images carry them.
 
 ## [0.7.16] - 2026-12-13
 
@@ -5621,7 +5739,8 @@ Initial tagged release.
 - API gateways with routes, in-app notifications and support tickets.
 - Helm chart with a single-tenant / multi-tenant edition, an install form (`values.schema.json`), generated secrets and a Traefik ingress; a Docker Compose setup for development.
 
-[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.16...main
+[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.17...main
+[0.7.17]: https://github.com/brf-tech/runr/releases/tag/v0.7.17
 [0.7.16]: https://github.com/brf-tech/runr/releases/tag/v0.7.16
 [0.7.15]: https://github.com/brf-tech/runr/releases/tag/v0.7.15
 [0.7.14]: https://github.com/brf-tech/runr/releases/tag/v0.7.14

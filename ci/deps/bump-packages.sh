@@ -466,7 +466,7 @@ bump_no_lock() {
 # own_version_bump IMAGE — the image's own version a patch up, wherever it is named as the current
 # one, so release-images.yml builds the new tag (runtime/ci.sh release-images lists it)
 own_version_bump() {
-  local image="$1" old new var file count total=0
+  local image="$1" old new var file count listed total=0
   old="$(bash "$ROOT/runtime/ci.sh" release-images 2>/dev/null | sed -n "s#^ghcr.io/brf-tech/runr/${image}:##p" | head -n 1)"
   [ -n "$old" ] || { reasons+=("runtime/ci.sh release-images does not list ${image}: its version cannot be moved"); return 0; }
   new="$(deps_bump_patch "$old")" || { reasons+=("${image}'s version ${old} has no patch to move"); return 0; }
@@ -511,7 +511,10 @@ own_version_bump() {
     count=$(( $(replace_pin "$file" "var version = \"${old}\"" "var version = \"${new}\"") ))
     if [ "$count" -gt 0 ]; then total=$((total + count)); echo "edit ${file}: ${image} ${old} → ${new}" >> "$report/edits.log"; fi
   done
-  if ! bash "$ROOT/runtime/ci.sh" release-images 2>/dev/null | grep -qxF "ghcr.io/brf-tech/runr/${image}:${new}"; then
+  # the whole list first, then the search: under pipefail (ci/deps-bump.sh) `… | grep -q` fails when
+  # grep stops at its match while ci.sh still writes (SIGPIPE, 141), and a listed tag reads as missing
+  listed="$(bash "$ROOT/runtime/ci.sh" release-images 2>/dev/null)" || listed=""
+  if ! grep -qxF "ghcr.io/brf-tech/runr/${image}:${new}" <<<"$listed"; then
     reasons+=("after moving ${image} ${old} → ${new}, runtime/ci.sh release-images does not list ghcr.io/brf-tech/runr/${image}:${new}")
   fi
   local left

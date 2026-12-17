@@ -150,7 +150,7 @@ function handler($event, $context): array
 PHP;
 
         $composer = json_encode([
-            'require' => ['predis/predis' => '^2.0'],
+            'require' => ['predis/predis' => '^3.8.1'],
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 
         return [

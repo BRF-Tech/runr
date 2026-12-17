@@ -256,7 +256,11 @@ knows() {
   [ -z "$(deps_pkg_row "$base" || true)" ] || file=ci/deps/packages.sh
   text="$(git -C "$1" show "${2}:${file}" 2>/dev/null || true)"
   grep -qE "^[[:space:]]*\"${base}\|" <<<"$text" || return 1
-  [ "$base" = "$3" ] || git -C "$1" show "${2}:ci/deps/bump-packages.sh" 2>/dev/null | grep -q '^bump_outside()'
+  [ "$base" != "$3" ] || return 0
+  # read whole, then searched: `git show … | grep -q` under pipefail fails once the file is longer
+  # than a pipe holds past the match (git still writing when grep stops: SIGPIPE, 141)
+  text="$(git -C "$1" show "${2}:ci/deps/bump-packages.sh" 2>/dev/null || true)"
+  grep -q '^bump_outside()' <<<"$text"
 }
 
 # reqs_present TARGET — the reqs mirror has TARGET (crane, anonymously: the mirror is public)

@@ -174,7 +174,7 @@ TS,
             'php' => [
                 'files' => [
                     ['name' => 'main.php', 'content' => self::xaasEchoCode()['php']],
-                    ['name' => 'composer.json', 'content' => '{"require":{"predis/predis":"^2.0"}}'],
+                    ['name' => 'composer.json', 'content' => '{"require":{"predis/predis":"^3.8.1"}}'],
                 ],
             ],
             'java' => [

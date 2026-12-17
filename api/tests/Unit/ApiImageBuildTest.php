@@ -120,10 +120,11 @@ class ApiImageBuildTest extends TestCase
     }
 
     /**
-     * PHP 8.3.37 fixes PHP-FPM request smuggling (CVE-2026-129289) and remote code execution in
-     * sessions and the timezone cache (CVE-2026-115560, CVE-2026-126714, CVE-2026-129496), after
-     * 8.3.36 fixed CVE-2026-109618 and CVE-2026-109619: the runtime stage of both images refuses a
-     * base whose PHP is older, or on another branch than the floor, before it installs anything.
+     * PHP 8.3.38 (2026-12-17) fixes SQL injection through mysqlnd (CVE-2026-151070), command
+     * injection through shell escaping (CVE-2026-128988), OPcache JIT memory corruption
+     * (CVE-2026-150691) and hung requests on ZTS builds (CVE-2026-150185) among others, after
+     * 8.3.37 and 8.3.36: the runtime stage of both images refuses a base whose PHP is older, or on
+     * another branch than the floor, before it installs anything.
      */
     public function test_both_dockerfiles_refuse_a_php_older_than_the_fixed_release(): void
     {
@@ -131,7 +132,7 @@ class ApiImageBuildTest extends TestCase
             $min = $this->argDefault($dockerfile, 'PHP_MIN_VERSION');
             $this->assertNotNull($min, "{$dockerfile}: ARG PHP_MIN_VERSION=<the fixed PHP release>");
             $this->assertMatchesRegularExpression('/^8\.3\.\d+$/', $min, "{$dockerfile}: PHP_MIN_VERSION is a PHP 8.3 release");
-            $this->assertTrue(version_compare($min, '8.3.37', '>='), "{$dockerfile}: PHP_MIN_VERSION {$min} is older than 8.3.37");
+            $this->assertTrue(version_compare($min, '8.3.38', '>='), "{$dockerfile}: PHP_MIN_VERSION {$min} is older than 8.3.38");
 
             $stage = $this->runtimeStage($dockerfile);
             $this->assertMatchesRegularExpression('/^ARG PHP_MIN_VERSION=/m', $stage, "{$dockerfile}: the runtime stage declares PHP_MIN_VERSION");
