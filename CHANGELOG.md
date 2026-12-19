@@ -12,6 +12,12 @@ did not change says so.
 
 - **GitHub Actions pins moved** (minor and patch updates, nothing a release image ships):
   actions/create-github-app-token v3.4.0 → v3.5.0.
+- **Sandbox SDK (Node) npm packages moved** (minor and patch updates, nothing a release image
+  ships): typescript 7.0.2 → 7.1.2, @typescript/typescript-aix-ppc64 7.0.2 → 7.1.2,
+  @typescript/typescript-android-arm64 none → 7.1.2, @typescript/typescript-darwin-arm64 7.0.2 →
+  7.1.2, @typescript/typescript-darwin-x64 7.0.2 → 7.1.2, @typescript/typescript-freebsd-arm64 7.0.2
+  → 7.1.2, @typescript/typescript-freebsd-x64 7.0.2 → 7.1.2, @typescript/typescript-linux-arm 7.0.2
+  → 7.1.2 and 14 more.
 
 ## [0.7.18] - 2026-12-19
 
