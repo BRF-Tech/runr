@@ -18,6 +18,9 @@ did not change says so.
   7.1.2, @typescript/typescript-darwin-x64 7.0.2 → 7.1.2, @typescript/typescript-freebsd-arm64 7.0.2
   → 7.1.2, @typescript/typescript-freebsd-x64 7.0.2 → 7.1.2, @typescript/typescript-linux-arm 7.0.2
   → 7.1.2 and 14 more.
+- **Console npm packages: @playwright/test 1.66.1** (outside the constraint: @playwright/test 1.65.2
+  → 1.66.1, outside `1.65.2` before; now `1.66.1` in vue/package.json). Nothing a release image
+  ships changes: it lands on next.
 
 ## [0.7.18] - 2026-12-19
 
