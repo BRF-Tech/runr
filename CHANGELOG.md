@@ -8,6 +8,11 @@ did not change says so.
 
 ## [Unreleased]
 
+### Changed
+
+- **GitHub Actions pins moved** (minor and patch updates, nothing a release image ships):
+  actions/create-github-app-token v3.4.0 → v3.5.0.
+
 ## [0.7.18] - 2026-12-19
 
 ### Upgrade notes

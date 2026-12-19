@@ -984,7 +984,7 @@ jobs:
             echo "gitleaks: the release's tree has findings (this run's step \"Secret scan of the release\", redacted): nothing was pushed" > "$RELEASE_DIR/failed"
           fi
       # (a dry run reads this repository without it when the App is not set up yet)
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: push-token
         if: steps.pick.outputs.release == 'true' || env.RESUME != ''
         continue-on-error: ${{ inputs.dry_run == true }}
@@ -1052,7 +1052,7 @@ jobs:
           dry=""
           [ "$DRY_RUN" != true ] || dry=--dry-run
           bash ci/deps-release.sh images "$RELEASE_DIR" $dry
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: release-token
         if: steps.publish.conclusion == 'success' && (steps.pick.outputs.release == 'true' || env.RESUME != '')
         continue-on-error: ${{ inputs.dry_run == true }}
@@ -1064,7 +1064,7 @@ jobs:
           permission-contents: write
       # the dispatch of the chart's publish; without the App on BRF-Tech/helm-charts its schedule
       # publishes the chart
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: charts-token
         if: steps.publish.conclusion == 'success' && (steps.pick.outputs.release == 'true' || env.RESUME != '') && env.DRY_RUN != 'true'
         continue-on-error: true
