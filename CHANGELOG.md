@@ -8,6 +8,21 @@ did not change says so.
 
 ## [Unreleased]
 
+## [0.7.18] - 2026-12-19
+
+### Upgrade notes
+
+- **A dependency release of 0.7.17: upgrading needs no step.** There is no database migration, the
+  images keep their names and nothing has to be set; only the dependency below changes. The CLI, the
+  Terraform provider and runr.sh stay those of 0.7.17. See
+  [docs/upgrade.md](docs/upgrade.md#0717--0718).
+
+### Changed
+
+- **Queue consumer Go modules moved** (minor and patch updates): github.com/jackc/pglogrepl
+  v0.0.0-20261111174325-d50336b09c47 → v0.0.0-20261204222550-53adf47f3b05, github.com/nats-io/nkeys
+  v0.4.17 → v0.5.1, github.com/redis/go-redis/v9 v9.24.0 → v9.24.1. The release's images carry them.
+
 ## [0.7.17] - 2026-12-18
 
 ### Upgrade notes
@@ -5739,7 +5754,8 @@ Initial tagged release.
 - API gateways with routes, in-app notifications and support tickets.
 - Helm chart with a single-tenant / multi-tenant edition, an install form (`values.schema.json`), generated secrets and a Traefik ingress; a Docker Compose setup for development.
 
-[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.17...main
+[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.18...main
+[0.7.18]: https://github.com/brf-tech/runr/releases/tag/v0.7.18
 [0.7.17]: https://github.com/brf-tech/runr/releases/tag/v0.7.17
 [0.7.16]: https://github.com/brf-tech/runr/releases/tag/v0.7.16
 [0.7.15]: https://github.com/brf-tech/runr/releases/tag/v0.7.15

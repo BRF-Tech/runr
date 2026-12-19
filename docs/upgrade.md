@@ -87,6 +87,22 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.17 → 0.7.18
+
+0.7.18 is a dependency release of 0.7.17, made by the dependency test bot: it moves one dependency
+of a region and nothing else. There is no database migration, the images keep their names, and
+nothing has to be set ([Procedure](#procedure)). The CLI, the Terraform provider and runr.sh stay
+those of 0.7.17.
+
+- **Queue consumer Go modules moved** (minor and patch updates): github.com/jackc/pglogrepl
+  v0.0.0-20261111174325-d50336b09c47 → v0.0.0-20261204222550-53adf47f3b05, github.com/nats-io/nkeys
+  v0.4.17 → v0.5.1, github.com/redis/go-redis/v9 v9.24.0 → v9.24.1. The release's images carry them.
+
+The bot ran these suites on this release before it was tagged: `runtime/test`, `runtime/ci.sh test`,
+`runtime/ci.sh test-helm-upgrade --from=v0.7.17`, `ci/deps-check.sh go:runtime/queue-consumer`,
+`ci/deps-check.sh image:runtime/queue-consumer/Dockerfile`
+([run](https://github.com/BRF-Tech/runr/actions/runs/50489048453)).
+
 ## 0.7.16 → 0.7.17
 
 0.7.17 carries upstream security fixes: the API image is built on PHP 8.3.38 and FrankenPHP 1.14.2,
