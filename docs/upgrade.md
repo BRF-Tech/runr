@@ -87,6 +87,52 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.19 → 0.7.20
+
+0.7.20 moves the region Traefik to v3.8.3, which fixes three upstream security advisories. There is
+no database migration, the images keep their names, and nothing has to be set
+([Procedure](#procedure)). The CLI and the Terraform provider are those of 0.7.19 with the new
+version number.
+
+**A region that pulls through a mirror of its own** needs these images there before the upgrade
+([Order of operations](#order-of-operations)):
+
+- `ghcr.io/brf-tech/runr/agent:0.7.20` and `ghcr.io/brf-tech/runr/queue-consumer:0.7.20`
+- `ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3`
+
+### What moves by itself in 0.7.20
+
+- **The region Traefik: v3.8.3** (from v3.8.2), on the same chart 43.3.1. It fixes
+  GHSA-7vpc-68c2-vjw4 (a TLS handshake on a TCP router that never times out), GHSA-jh7r-pf92-7jp8
+  (memory exhaustion in the Compress middleware) and GHSA-h7j7-gm2j-mq6j (a forged header in the
+  Ingress NGINX provider). `region:reconcile` moves the Traefik of every region, one pod at a time:
+  step `traefik-image` on chart 43.3.1, step `traefik-chart` on an earlier chart. The CRDs are those
+  of chart 43.3.1.
+- **The region agent and the event gateway** move to 0.7.20, as in every release.
+- **Go functions on Alpine 3.25**: the bundled runtime catalog names it as the image a Go function
+  runs on. A deployed function keeps Alpine 3.24 until its next deploy.
+
+With `knative.traefikImage` set, the region runs that image and this release does not replace it.
+Set it to a v3.8.3 of your own registry, or clear it. From this release on, `region:reconcile` also
+moves a region to a later patch release named there.
+
+For Traefik objects of your own: v3.8.3 logs the connections a TCP `IPAllowList` refuses at the
+level `DEBUG`, refuses unknown `traefik.io/` TLS options on Gateway API listeners, and the
+OpenTelemetry metric `traefik_config_last_reload_success` counts seconds instead of milliseconds.
+
+### Coming from 0.7.18 or earlier
+
+Upgrade straight to 0.7.20 and read [0.7.18 → 0.7.19](#0718--0719) first: Go functions on
+WebAssembly have to be deployed again, a mirror of your own needs more images, and two charts wait
+for a command of yours. Its section also names what to read from an older release.
+
+### Back to 0.7.19
+
+A `helm rollback` (`helm history runr -n runr` lists the revisions); nothing runs on the database.
+The region Job of the rollback moves the region agent and the event gateway back to 0.7.19. The
+region Traefik stays on v3.8.3: 0.7.19's `region:reconcile` leaves another Traefik version alone.
+**Never uninstall** to go back.
+
 ## 0.7.18 → 0.7.19
 
 0.7.19 carries upstream security fixes (the API's Composer packages, Go 1.27.5) and the dependency

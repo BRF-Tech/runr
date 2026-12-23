@@ -199,7 +199,7 @@ class TraefikChartReconcileStepTest extends TestCase
         $this->assertArrayNotHasKey('logs', $values);
         $this->assertSame(['level' => 'INFO'], $values['log']);
         $this->assertSame('keep', $values['accessLog']['fields']['defaultMode']);
-        $this->assertSame('v3.8.2', $values['image']['tag']);
+        $this->assertSame('v3.8.3', $values['image']['tag']);
         $this->assertSame('delete', $values['global']['aliasHeadersStrategy']);
         // an empty list stays one (the chart's schema refuses a map there), an empty map stays one
         $this->assertStringContainsString('"trustedIPs":[]', $this->valuesFiles[0]);
@@ -348,7 +348,7 @@ class TraefikChartReconcileStepTest extends TestCase
         $this->deployedChart = $this->pinned();
         $this->deployedStatus = 'failed';
         $this->traefikArgs[] = TraefikChartValues::ALIAS_HEADERS_ARG.'delete';
-        $this->storedValues = '{"log":{"level":"INFO"},"accessLog":{"enabled":true},"image":{"registry":"ghcr.io","repository":"brf-tech/runr/reqs/traefik","tag":"v3.8.2"}}';
+        $this->storedValues = '{"log":{"level":"INFO"},"accessLog":{"enabled":true},"image":{"registry":"ghcr.io","repository":"brf-tech/runr/reqs/traefik","tag":"v3.8.3"}}';
 
         $lines = (new TraefikChartStep)->run($this->cluster(), false);
 
@@ -436,12 +436,12 @@ class TraefikChartReconcileStepTest extends TestCase
 
     public function test_an_image_override_of_the_pinned_version_moves_with_the_chart(): void
     {
-        config(['knative.traefik_image' => 'registry.example.com:5000/mirror/traefik:v3.8.2']);
+        config(['knative.traefik_image' => 'registry.example.com:5000/mirror/traefik:v3.8.3']);
 
         (new TraefikChartStep)->run($this->cluster(), false);
 
         $this->assertSame(
-            ['registry' => 'registry.example.com:5000', 'repository' => 'mirror/traefik', 'tag' => 'v3.8.2'],
+            ['registry' => 'registry.example.com:5000', 'repository' => 'mirror/traefik', 'tag' => 'v3.8.3'],
             json_decode($this->valuesFiles[0], true)['image'],
         );
     }
@@ -462,7 +462,7 @@ class TraefikChartReconcileStepTest extends TestCase
         $this->deployedChart = null;   // helm list hides it
         $this->history = [
             ['revision' => 4, 'updated' => '2026-09-30T08:01:44.118904203Z', 'status' => 'deployed', 'chart' => 'traefik-40.3.0', 'app_version' => 'v3.7.4', 'description' => 'Upgrade complete'],
-            ['revision' => 5, 'updated' => now()->subMinutes($minutesAgo)->format('Y-m-d\TH:i:s.uP'), 'status' => $status, 'chart' => $this->pinned(), 'app_version' => 'v3.8.2', 'description' => 'Preparing upgrade'],
+            ['revision' => 5, 'updated' => now()->subMinutes($minutesAgo)->format('Y-m-d\TH:i:s.uP'), 'status' => $status, 'chart' => $this->pinned(), 'app_version' => 'v3.8.3', 'description' => 'Preparing upgrade'],
         ];
     }
 

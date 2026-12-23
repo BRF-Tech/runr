@@ -8,6 +8,43 @@ did not change says so.
 
 ## [Unreleased]
 
+## [0.7.20] - 2026-12-23
+
+### Upgrade notes
+
+- **Upgrading from 0.7.19 needs no migration and no new value.** The API, Horizon, the scheduler
+  and Reverb restart once on the new image, and the region Job moves the region agent and the event
+  gateway to 0.7.20 and the region Traefik to v3.8.3, one pod at a time ([0.7.19 → 0.7.20 in
+  upgrade.md](docs/upgrade.md#0719--0720)).
+- **A region that pulls through a mirror of its own needs the new images there before the
+  upgrade**: `agent:0.7.20`, `queue-consumer:0.7.20` and `reqs/traefik:v3.8.3`, all under
+  `ghcr.io/brf-tech/runr`.
+- **With `knative.traefikImage` set, a region keeps that image**: set it to a v3.8.3 of your own
+  registry to get the fixes, or clear it.
+- **From 0.7.18 or earlier, read [0.7.18 → 0.7.19](docs/upgrade.md#0718--0719) first**: Go functions
+  on WebAssembly have to be deployed again, and a mirror of your own needs more images.
+- **Back to 0.7.19 is a `helm rollback`**; nothing runs on the database. The region Traefik stays
+  on v3.8.3.
+
+### Changed
+
+- **The region Traefik runs v3.8.3** (v3.8.2 before), which fixes three upstream advisories:
+  GHSA-7vpc-68c2-vjw4 (a TLS handshake on a TCP router that never times out), GHSA-jh7r-pf92-7jp8
+  (memory exhaustion in the Compress middleware) and GHSA-h7j7-gm2j-mq6j (a forged header in the
+  Ingress NGINX provider). The chart stays 43.3.1. `region:reconcile` moves every region (step
+  `traefik-image`, or `traefik-chart` from an earlier chart), one pod at a time. A region behind a
+  mirror of its own needs `ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3` there first.
+- **`region:reconcile` moves a region on the pinned Traefik chart to a later patch release of
+  Traefik** (step `traefik-image`). It left such a region on the version it ran until the next
+  chart. With `knative.traefikImage` set, that image is the one it moves to; an older patch release
+  or another minor version still changes nothing.
+- **Go functions run on `ghcr.io/brf-tech/runr/reqs/alpine:3.25`** (3.24 before), the image RunR's
+  utility containers use since 0.7.19. A deployed function keeps its image until its next deploy.
+
+### Fixed
+
+- `registry:upgrade-zot` says that the Zot image it names is the one before the upgrade.
+
 ## [0.7.19] - 2026-12-23
 
 ### Upgrade notes
@@ -5870,7 +5907,8 @@ Initial tagged release.
 - API gateways with routes, in-app notifications and support tickets.
 - Helm chart with a single-tenant / multi-tenant edition, an install form (`values.schema.json`), generated secrets and a Traefik ingress; a Docker Compose setup for development.
 
-[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.19...main
+[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.20...main
+[0.7.20]: https://github.com/brf-tech/runr/releases/tag/v0.7.20
 [0.7.19]: https://github.com/brf-tech/runr/releases/tag/v0.7.19
 [0.7.18]: https://github.com/brf-tech/runr/releases/tag/v0.7.18
 [0.7.17]: https://github.com/brf-tech/runr/releases/tag/v0.7.17

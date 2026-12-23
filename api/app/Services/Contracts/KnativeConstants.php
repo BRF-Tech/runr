@@ -23,8 +23,8 @@ interface KnativeConstants
     const TRAEFIK_CHART = 'traefik/traefik';
 
     // Pinned: 39.x bundles Gateway API v1.4 CRDs, which the safe-upgrades
-    // ValidatingAdmissionPolicy of an installed Gateway API >= v1.5 rejects. 43.3.1 = Traefik
-    // v3.8.2, no bundled Gateway API CRDs. Existing regions move to it through TraefikChartStep:
+    // ValidatingAdmissionPolicy of an installed Gateway API >= v1.5 rejects. 43.3.1 bundles
+    // no Gateway API CRDs. Existing regions move to it through TraefikChartStep:
     // chart >= 41.0.0 renamed root `logs` to `log`/`accessLog`, and its values schema refuses the
     // old keys a release keeps (TraefikChartValues).
     const TRAEFIK_CHART_VERSION = '43.3.1';
@@ -46,13 +46,15 @@ interface KnativeConstants
     // (GHSA-v67p-phpq-fc8x)
     const TRAEFIK_ALIAS_HEADERS_SINCE = 'v3.7.17';
 
-    // The image that chart version runs (its appVersion), from the reqs mirror of
-    // docker.io/traefik like RunR's other third-party images (lib/mirror.sh of
+    // The image RunR runs with that chart: its appVersion or a later patch release of the same
+    // minor (v3.8.3 fixes three advisories, and chart 43.3.1 names the one before it), from the reqs
+    // mirror of docker.io/traefik like RunR's other third-party images (lib/mirror.sh of
     // BRF-Tech/runr-runtimes): set as the
     // chart's image (KnativeTraefikTrait), pre-pulled by the nodes (config knative.prepull_images)
     // and loaded into Kind by the e2e. KNATIVE_TRAEFIK_IMAGE overrides it (TraefikImage).
-    // Changes with TRAEFIK_CHART_VERSION, together with its REQS_IMAGES entry.
-    const TRAEFIK_IMAGE = 'ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2';
+    // Changes with TRAEFIK_CHART_VERSION or ahead of it, together with its REQS_IMAGES entry: a
+    // region already on the chart gets a later patch release from TraefikImageStep.
+    const TRAEFIK_IMAGE = 'ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3';
 
     // IngressClass owned by the region Traefik; "traefik-knative" when another controller owns "traefik"
     const TRAEFIK_INGRESS_CLASS = 'traefik';

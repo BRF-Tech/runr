@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\KnativeRegion;
+use App\Services\Contracts\KnativeConstants;
 use App\Services\HelmResult;
 use App\Services\HelmService;
 use App\Services\KubernetesClient;
@@ -20,15 +21,17 @@ use Tests\TestCase;
  * region:reconcile moves the Traefik of existing regions from Docker Hub to the reqs mirror
  * (TraefikImageStep): a Helm upgrade of RunR's traefik release with its values reused and only
  * the image keys set, at the chart version it runs — the same Traefik version from another
- * registry, never another version.
+ * registry, or on the pinned chart a later patch release of its minor, never another version.
  */
 class TraefikImageReconcileStepTest extends TestCase
 {
     use RefreshDatabase;
 
-    private ?string $traefikImage = 'docker.io/traefik:v3.8.2';
+    private ?string $traefikImage = 'docker.io/traefik:v3.8.3';
 
     private string $releaseName = 'traefik';
+
+    private ?string $chart = null;
 
     /** @var list<list<string>> argv of every helm command */
     private array $helm = [];
@@ -68,7 +71,7 @@ class TraefikImageReconcileStepTest extends TestCase
         $this->helm[] = $argv;
 
         return ($argv[1] ?? '') === 'list'
-            ? new HelmResult(true, json_encode([['name' => 'traefik', 'namespace' => 'knative-serving', 'status' => 'deployed', 'chart' => 'traefik-43.3.1', 'app_version' => 'v3.8.2']]), '', 0)
+            ? new HelmResult(true, json_encode([['name' => 'traefik', 'namespace' => 'knative-serving', 'status' => 'deployed', 'chart' => $this->chart ?? 'traefik-43.3.1', 'app_version' => 'v3.8.3']]), '', 0)
             : new HelmResult(true, '', '', 0);
     }
 
@@ -117,7 +120,7 @@ class TraefikImageReconcileStepTest extends TestCase
         $lines = (new TraefikImageStep)->run($this->cluster(), false);
 
         $this->assertSame(['upgraded Helm release knative-serving/traefik (chart traefik-43.3.1, values reused): '
-            .'image docker.io/traefik:v3.8.2 → ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2 — the Traefik pods roll once'], $lines);
+            .'image docker.io/traefik:v3.8.3 → ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3 — the Traefik pods roll once'], $lines);
 
         $this->assertCount(1, $upgrades = $this->upgrades());
         $argv = $upgrades[0];
@@ -127,7 +130,7 @@ class TraefikImageReconcileStepTest extends TestCase
         $this->assertSame([
             'image.registry' => '"ghcr.io"',
             'image.repository' => '"brf-tech/runr/reqs/traefik"',
-            'image.tag' => '"v3.8.2"',
+            'image.tag' => '"v3.8.3"',
         ], $this->setJson($argv));
     }
 
@@ -135,13 +138,13 @@ class TraefikImageReconcileStepTest extends TestCase
     {
         $lines = (new TraefikImageStep)->run($this->cluster(), true);
 
-        $this->assertStringStartsWith('would upgrade Helm release knative-serving/traefik (chart traefik-43.3.1, values reused): image docker.io/traefik:v3.8.2 → ', $lines[0]);
+        $this->assertStringStartsWith('would upgrade Helm release knative-serving/traefik (chart traefik-43.3.1, values reused): image docker.io/traefik:v3.8.3 → ', $lines[0]);
         $this->assertSame([], $this->upgrades());
     }
 
     public function test_a_traefik_on_the_mirror_is_up_to_date(): void
     {
-        $this->traefikImage = 'ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2';
+        $this->traefikImage = 'ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3';
 
         $this->assertSame([], (new TraefikImageStep)->run($this->cluster(), false));
         $this->assertSame([], $this->helm);
@@ -151,8 +154,40 @@ class TraefikImageReconcileStepTest extends TestCase
     {
         $this->traefikImage = 'docker.io/traefik:v3.5.3';
 
-        $this->assertSame(['left alone: Traefik knative-serving/traefik runs docker.io/traefik:v3.5.3, another Traefik version than ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2'],
+        $this->assertSame(['left alone: Traefik knative-serving/traefik runs docker.io/traefik:v3.5.3, another Traefik version than ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3'],
             (new TraefikImageStep)->run($this->cluster(), false));
+        $this->assertSame([], $this->upgrades());
+    }
+
+    /** The versions are no Traefik's: the pin's own moves would rewrite real ones */
+    public function test_an_earlier_patch_release_on_the_pinned_chart_moves_to_the_wanted_one(): void
+    {
+        config(['knative.traefik_image' => 'registry.example.com/traefik:v9.4.10']);
+        $this->traefikImage = 'registry.example.com/traefik:v9.4.9';
+
+        $lines = (new TraefikImageStep)->run($this->cluster(), false);
+
+        $this->assertSame(['upgraded Helm release knative-serving/traefik (chart traefik-'.KnativeConstants::TRAEFIK_CHART_VERSION.', values reused): '
+            .'image registry.example.com/traefik:v9.4.9 → registry.example.com/traefik:v9.4.10 — the Traefik pods roll once'], $lines);
+        $this->assertCount(1, $upgrades = $this->upgrades());
+        $this->assertContains('--reuse-values', $upgrades[0]);
+        $this->assertContains(HelmService::WAIT, $upgrades[0]);
+        $this->assertSame('"v9.4.10"', $this->setJson($upgrades[0])['image.tag']);
+    }
+
+    public function test_a_later_patch_another_minor_or_another_chart_is_left_alone(): void
+    {
+        $cluster = $this->cluster();
+        config(['knative.traefik_image' => 'registry.example.com/traefik:v9.4.2']);
+
+        foreach (['v9.4.3', 'v9.3.9', 'v9.5.0', 'v8.4.1', 'latest'] as $running) {
+            $this->traefikImage = "registry.example.com/traefik:{$running}";
+            $this->assertStringStartsWith('left alone: ', (new TraefikImageStep)->run($cluster, false)[0], $running);
+        }
+
+        $this->chart = 'traefik-39.0.0';
+        $this->traefikImage = 'registry.example.com/traefik:v9.4.1';
+        $this->assertStringStartsWith('left alone: ', (new TraefikImageStep)->run($cluster, false)[0]);
         $this->assertSame([], $this->upgrades());
     }
 
@@ -161,9 +196,9 @@ class TraefikImageReconcileStepTest extends TestCase
         $cluster = $this->cluster();
 
         // the same version: to the image of this release
-        $this->traefikImage = 'ghcr.io/runrsh/reqs/traefik:v3.8.2';
+        $this->traefikImage = 'ghcr.io/runrsh/reqs/traefik:v3.8.3';
         $this->assertSame(['upgraded Helm release knative-serving/traefik (chart traefik-43.3.1, values reused): '
-            .'image ghcr.io/runrsh/reqs/traefik:v3.8.2 → ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2 — the Traefik pods roll once'],
+            .'image ghcr.io/runrsh/reqs/traefik:v3.8.3 → ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3 — the Traefik pods roll once'],
             (new TraefikImageStep)->run($cluster, false));
 
         // another version (an older chart's): the namespace moves, the version stays
@@ -182,7 +217,7 @@ class TraefikImageReconcileStepTest extends TestCase
         // moved: nothing left to do
         $this->helm = [];
         $this->traefikImage = "ghcr.io/brf-tech/runr/reqs/traefik:{$older}";
-        $this->assertSame(["left alone: Traefik knative-serving/traefik runs ghcr.io/brf-tech/runr/reqs/traefik:{$older}, another Traefik version than ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2"],
+        $this->assertSame(["left alone: Traefik knative-serving/traefik runs ghcr.io/brf-tech/runr/reqs/traefik:{$older}, another Traefik version than ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3"],
             (new TraefikImageStep)->run($cluster, false));
         $this->assertSame([], $this->upgrades());
     }
@@ -200,14 +235,14 @@ class TraefikImageReconcileStepTest extends TestCase
 
     public function test_the_configured_image_wins(): void
     {
-        config(['knative.traefik_image' => 'registry.example.com:5000/mirror/traefik:v3.8.2']);
+        config(['knative.traefik_image' => 'registry.example.com:5000/mirror/traefik:v3.8.3']);
 
         (new TraefikImageStep)->run($this->cluster(), false);
 
         $this->assertSame([
             'image.registry' => '"registry.example.com:5000"',
             'image.repository' => '"mirror/traefik"',
-            'image.tag' => '"v3.8.2"',
+            'image.tag' => '"v3.8.3"',
         ], $this->setJson($this->upgrades()[0]));
     }
 

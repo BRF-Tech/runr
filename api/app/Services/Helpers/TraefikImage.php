@@ -20,8 +20,8 @@ final class TraefikImage
     }
 
     /**
-     * The chart's image values for a reference: "ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2" →
-     * registry ghcr.io, repository brf-tech/runr/reqs/traefik, tag v3.8.2. Without a registry host the
+     * The chart's image values for a reference: "ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3" →
+     * registry ghcr.io, repository brf-tech/runr/reqs/traefik, tag v3.8.3. Without a registry host the
      * image is on Docker Hub; "<tag>@<digest>" stays the tag (the chart accepts the pair), a
      * digest alone is image.digest.
      *
@@ -51,5 +51,14 @@ final class TraefikImage
     public static function version(string $ref): string
     {
         return ImageReference::tag($ref);
+    }
+
+    /** Whether $to is a later patch release of $from's minor: v3.8.0 → v3.8.1, not v3.7.9 → v3.8.1 */
+    public static function isLaterPatch(string $from, string $to): bool
+    {
+        $release = '/^v?(\d+\.\d+)\.(\d+)$/';
+
+        return preg_match($release, $from, $old) === 1 && preg_match($release, $to, $new) === 1
+            && $old[1] === $new[1] && (int) $new[2] > (int) $old[2];
     }
 }

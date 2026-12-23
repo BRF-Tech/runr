@@ -151,7 +151,7 @@ bucket, region, access key, secret key).
 ### Ingress, external address and DNS
 
 The Serving step installs **Traefik** as Knative's ingress (chart `traefik/traefik` 43.3.1, image
-`ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2` or the Helm value `knative.traefikImage`) in the
+`ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3` or the Helm value `knative.traefikImage`) in the
 Knative Serving namespace. Its Service is of type **LoadBalancer** and listens on ports 80 and
 443: the cluster needs a load-balancer implementation that gives the Service an external IP
 address or hostname. RunR reads that address as the region's **external address**

@@ -424,6 +424,23 @@ joined "$repo/CHANGELOG.md" | grep -qF "copied into the reqs mirror from \`docke
 grep -qF "app version v3.7.17 → ${unmirrored}." "$report/commit-msg.txt" || fail "the app version in the message (merge-next reads it): $(cat "$report/commit-msg.txt")"
 [ ! -e "$report/major" ] || fail "42.4.0 is no new major"
 git -C "$repo" checkout -q -- .
+# an image pinned ahead of its chart: it moves with a chart that names a newer one (from its own
+# version, not the chart's old one) and stays with a chart that names the older one
+pins="$repo/api/app/Services/Contracts/KnativeConstants.php"
+ahead() { sed -i "s|\(TRAEFIK_IMAGE = '.*/traefik:\)[^']*|\1$1|" "$pins"; git -C "$repo" commit -q -a -m "the image ahead of its chart"; }
+newer=v3.7.19
+ahead "$unmirrored"
+attempted "a chart that still names the older image" 42.3.1 "stays ghcr.io/brf-tech/runr/reqs/traefik:${unmirrored}, newer than the chart's v3.7.17"
+grep -qF "reqs/traefik:${unmirrored}'" "$pins" || fail "the image pinned ahead moved back: $(cat "$pins")"
+[ ! -e "$report/mirror" ] || fail "a kept image needs a mirror copy: $(cat "$report/mirror")"
+git -C "$repo" checkout -q -- .
+chart 42.6.0 "$newer"
+attempted "a chart with a newer image than the one pinned ahead" 42.6.0 "a copy of docker.io/library/traefik:${newer}"
+grep -qF "reqs/traefik:${newer}'" "$pins" || fail "the image pinned ahead did not move: $(cat "$pins")"
+[ "$(cat "$report/mirror")" = "ghcr.io/brf-tech/runr/reqs/traefik:${newer} docker.io/library/traefik:${newer}" ] || fail "the mirror copy of an image pinned ahead: $(cat "$report/mirror")"
+git -C "$repo" checkout -q -- .
+git -C "$repo" reset -q --hard HEAD~1
+echo "ok - an image pinned ahead of its chart stays with a chart that names an older one and moves with one that names a newer one"
 attempted "another kubeVersion" 42.5.0 "the chart's kubeVersion changed"
 git -C "$repo" checkout -q -- .
 diffs '{"old": 9, "new": 10, "added": ["Service knative-serving/traefik-hub"], "removed": [], "changed": [], "crds": []}' "$nocrds" "$nokeys"

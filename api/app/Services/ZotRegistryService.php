@@ -196,7 +196,7 @@ class ZotRegistryService
         }
         $config = $synced ?? $config;
 
-        $what = "Helm release {$release} (chart zot-{$running} → zot-".self::ZOT_CHART_VERSION.', '.(self::zotImage($workload) ?? 'image unknown')
+        $what = "Helm release {$release} (chart zot-{$running} → zot-".self::ZOT_CHART_VERSION.', image before: '.(self::zotImage($workload) ?? 'unknown')
             ."): {$kind} {$release} restarts, and pulls through the registry wait until it is back"
             .($synced !== null ? "; config.json takes this release's sync upstreams and http.compat" : '');
         if ($dryRun) {

@@ -240,7 +240,7 @@ class RegistryUpgradeZotCommandTest extends TestCase
         $region = $this->region();
 
         $this->artisan('registry:upgrade-zot', ['regionId' => $region->id, '--dry-run' => true])
-            ->expectsOutputToContain('would upgrade Helm release runr-registry/runr-zot (chart zot-0.1.125 → zot-'.ZotRegistryService::ZOT_CHART_VERSION.', ghcr.io/project-zot/zot:v2.1.21)')
+            ->expectsOutputToContain('would upgrade Helm release runr-registry/runr-zot (chart zot-0.1.125 → zot-'.ZotRegistryService::ZOT_CHART_VERSION.', image before: ghcr.io/project-zot/zot:v2.1.21)')
             ->assertExitCode(0);
 
         $this->assertSame([], $this->upgrades);

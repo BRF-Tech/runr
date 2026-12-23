@@ -51,7 +51,7 @@ class BuildBaseImagesTest extends TestCase
     {
         $this->submit($this->buildVersion('go', null, 'internal', ['main.go' => 'package main']));
 
-        $this->assertSame([self::ZOT.'/ghcr.io/brf-tech/runr/exec-go:1.26', self::ZOT.'/ghcr.io/brf-tech/runr/reqs/alpine:3.24'], $this->fromLines());
+        $this->assertSame([self::ZOT.'/ghcr.io/brf-tech/runr/exec-go:1.26', self::ZOT.'/ghcr.io/brf-tech/runr/reqs/alpine:3.25'], $this->fromLines());
     }
 
     public function test_zot_without_the_ghcr_upstream_keeps_ghcr_references(): void
@@ -66,7 +66,7 @@ class BuildBaseImagesTest extends TestCase
 
         $this->zotConfig = null;
         $this->submit($this->buildVersion('go', null, 'internal', ['main.go' => 'package main']));
-        $this->assertSame(['ghcr.io/brf-tech/runr/exec-go:1.26', 'ghcr.io/brf-tech/runr/reqs/alpine:3.24'], $this->fromLines());
+        $this->assertSame(['ghcr.io/brf-tech/runr/exec-go:1.26', 'ghcr.io/brf-tech/runr/reqs/alpine:3.25'], $this->fromLines());
     }
 
     public function test_external_registry_keeps_ghcr_references_and_never_reads_zot(): void

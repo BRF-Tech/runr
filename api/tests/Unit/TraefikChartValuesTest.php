@@ -16,7 +16,7 @@ use Symfony\Component\Yaml\Yaml;
  */
 class TraefikChartValuesTest extends TestCase
 {
-    private const IMAGE = 'ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2';
+    private const IMAGE = 'ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3';
 
     /** What `helm get values -o json` prints for a release of chart 40, as RunR installs it. */
     private const CHART_40_LOGS = <<<'JSON'
@@ -127,7 +127,7 @@ class TraefikChartValuesTest extends TestCase
     public function test_which_images_take_the_strategy(): void
     {
         foreach ([
-            'ghcr.io/brf-tech/runr/reqs/traefik:v3.7.17', KnativeConstants::TRAEFIK_IMAGE, 'r.example/traefik:v3.8.2', 'r.example:5000/traefik:3.7.17',
+            'ghcr.io/brf-tech/runr/reqs/traefik:v3.7.17', KnativeConstants::TRAEFIK_IMAGE, 'r.example/traefik:v3.8.3', 'r.example:5000/traefik:3.7.17',
             'r.example/traefik:v3.7.17@sha256:'.str_repeat('a', 64),
             // no version in the reference: the chart runs its own
             'r.example/traefik@sha256:'.str_repeat('a', 64),
@@ -257,7 +257,7 @@ class TraefikChartValuesTest extends TestCase
         $values = $this->migrated('{"image": {"registry": "docker.io", "repository": "traefik", "tag": "v3.7.4", "pullPolicy": "Always"}}');
 
         $this->assertSame(
-            '{"registry":"ghcr.io","repository":"brf-tech/runr/reqs/traefik","tag":"v3.8.2","pullPolicy":"Always"}',
+            '{"registry":"ghcr.io","repository":"brf-tech/runr/reqs/traefik","tag":"v3.8.3","pullPolicy":"Always"}',
             $this->json($values->image),
         );
 

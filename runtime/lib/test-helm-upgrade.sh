@@ -166,7 +166,7 @@ _upg_region="upg"
 # The region Traefik's chart and image after the upgrade (KnativeConstants::TRAEFIK_CHART_VERSION,
 # TRAEFIK_IMAGE): region:reconcile moves a Traefik of chart 40 or later to them
 _UPG_TRAEFIK_CHART="traefik-43.3.1"
-_UPG_TRAEFIK_IMAGE="ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2"
+_UPG_TRAEFIK_IMAGE="ghcr.io/brf-tech/runr/reqs/traefik:v3.8.3"
 # The installed version's image namespace (ghcr.io/runrsh up to 0.5.0, ghcr.io/brf-tech in 0.5.1;
 # set from --from's chart): the upgrade moves every reference to ghcr.io/brf-tech/runr (chart helper
 # runr.image, the database migrations, region:reconcile image-registry)
@@ -193,8 +193,9 @@ _upg_check() {
 }
 
 _upg_eq() { [ "$1" = "$2" ]; }
-# the mirrored Traefik, or one of another version that region:reconcile leaves alone
-_upg_traefik_mirrored() { [ "$1" = "$_UPG_TRAEFIK_IMAGE" ] || { [ -n "$1" ] && [[ "$1" != *":${_UPG_TRAEFIK_IMAGE##*:}" ]]; }; }
+# the pinned Traefik image; on a chart before 40 (IMAGE CHART), which region:reconcile leaves alone,
+# also one of another version
+_upg_traefik_mirrored() { [ "$1" = "$_UPG_TRAEFIK_IMAGE" ] || { [ -n "$1" ] && [ "$2" != "$_UPG_TRAEFIK_CHART" ] && [[ "$1" != *":${_UPG_TRAEFIK_IMAGE##*:}" ]]; }; }
 # the pinned chart, or one before chart 40, which region:reconcile leaves alone
 _upg_traefik_chart() { local version=${1#traefik-}; [ "$1" = "$_UPG_TRAEFIK_CHART" ] || { [ -n "$version" ] && [ "${version%%.*}" -lt 40 ]; }; }
 # on the pinned chart, request headers with aliasing names go at every entry point
@@ -869,7 +870,7 @@ _upg_st_checks() {
     _upg_traefik_aliases "$traefik_chart" "$traefik_args"
   traefik_image=$(_upg_kubectl -n knative-serving get deploy traefik -o jsonpath='{.spec.template.spec.containers[0].image}' 2>/dev/null)
   _upg_check "region Traefik runs ${_UPG_TRAEFIK_IMAGE} (runs ${traefik_image:-nothing})" \
-    _upg_traefik_mirrored "$traefik_image"
+    _upg_traefik_mirrored "$traefik_image" "$traefik_chart"
   _upg_call GET "/api/knative-regions/${region_id}" "$admin_token"
   echo "  region: $(echo "$_upg_body" | jq -c '.data | {knative_status, is_active}' 2>/dev/null)"
 

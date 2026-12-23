@@ -447,12 +447,29 @@ case "$image" in
       deps_replace_version "${app_old#v}" "${app_new#v}" "$names" "$report/edits.log" > /dev/null
     fi ;;
 esac
+# an image RunR pins ahead of its chart (a patch release the chart did not name yet) moves from its
+# own version, and stays when the new chart names an older one
+image_moves=0
+if [ -n "$app_new" ] && [ "$app_old" != "$app_new" ]; then image_moves=1; fi
+case "$image" in
+  reqs:*)
+    mirror_repo="${image#reqs:}"
+    app_pin="$(sed -n "s|.*['\"]${mirror_repo%%=*}:\([^'\"@]*\).*|\1|p" "$pin_file" | head -n 1)"
+    if [ -n "$app_new" ] && [ -n "$app_pin" ] && [ "$app_pin" != "$app_new" ]; then
+      if [ "$(printf '%s\n' "${app_pin#v}" "${app_new#v}" | sort -V | tail -n 1)" = "${app_new#v}" ]; then
+        deps_replace_version "${app_pin#v}" "${app_new#v}" "$names" "$report/edits.log" > /dev/null
+        image_moves=1
+      else
+        image_moves=0
+        notes+=("RunR's image stays ${mirror_repo%%=*}:${app_pin}, newer than the chart's ${app_new}")
+      fi
+    fi ;;
+esac
 # the image from the reqs mirror: the copy the mirror needs before the suites (deps-test.yml makes
 # it; a dry run loads the upstream image under the mirror's name instead)
 case "$image" in
   reqs:*)
-    if [ -n "$app_new" ] && [ "$app_old" != "$app_new" ]; then
-      mirror_repo="${image#reqs:}"
+    if [ "$image_moves" = 1 ]; then
       echo "${mirror_repo%%=*}:${app_new} ${mirror_repo#*=}:${app_new}" > "$report/mirror"
       notes+=("the image moves to ${mirror_repo%%=*}:${app_new}, a copy of ${mirror_repo#*=}:${app_new} that the reqs mirror gets before the suites run")
       more+=("Its image is \`${mirror_repo%%=*}:${app_new}\`, which the dependency test bot copied into the reqs mirror from \`${mirror_repo#*=}:${app_new}\`.")

@@ -193,7 +193,7 @@ class RegionIngressTrustLokiReconcileTest extends TestCase
             'updated' => '2026-09-30 08:01:44.118904203 +0000 UTC',
             'status' => 'deployed',
             'chart' => $chart,
-            'app_version' => $release === 'traefik' ? 'v3.8.2' : 'v2.9.3',
+            'app_version' => $release === 'traefik' ? 'v3.8.3' : 'v2.9.3',
         ]];
     }
 
@@ -330,9 +330,9 @@ class RegionIngressTrustLokiReconcileTest extends TestCase
         $this->helmCharts['traefik'] = '';   // helm list hides a release whose newest revision is pending
         $this->helmPendingChart['traefik'] = 'traefik-43.3.1';
         $this->helmHistory['traefik'] = [
-            ['revision' => 1, 'updated' => '2026-09-02T09:14:03.402156871Z', 'status' => 'superseded', 'chart' => 'traefik-43.3.1', 'app_version' => 'v3.8.2', 'description' => 'Install complete'],
-            ['revision' => 2, 'updated' => '2026-09-30T08:01:44.118904203Z', 'status' => 'deployed', 'chart' => 'traefik-43.3.1', 'app_version' => 'v3.8.2', 'description' => 'Upgrade complete'],
-            ['revision' => 3, 'updated' => now()->subMinutes($minutesAgo)->format('Y-m-d\TH:i:s.uP'), 'status' => $status, 'chart' => 'traefik-43.3.1', 'app_version' => 'v3.8.2', 'description' => 'Preparing upgrade'],
+            ['revision' => 1, 'updated' => '2026-09-02T09:14:03.402156871Z', 'status' => 'superseded', 'chart' => 'traefik-43.3.1', 'app_version' => 'v3.8.3', 'description' => 'Install complete'],
+            ['revision' => 2, 'updated' => '2026-09-30T08:01:44.118904203Z', 'status' => 'deployed', 'chart' => 'traefik-43.3.1', 'app_version' => 'v3.8.3', 'description' => 'Upgrade complete'],
+            ['revision' => 3, 'updated' => now()->subMinutes($minutesAgo)->format('Y-m-d\TH:i:s.uP'), 'status' => $status, 'chart' => 'traefik-43.3.1', 'app_version' => 'v3.8.3', 'description' => 'Preparing upgrade'],
         ];
         if ($status === 'pending-install') {
             $this->helmHistory['traefik'] = [array_merge($this->helmHistory['traefik'][2], ['revision' => 1])];
