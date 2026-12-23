@@ -109,7 +109,7 @@ trait E2eTestMigrationTrait
         // The same payload as the deploy tests' projects (config is required)
         $response = $this->api()->post('/api/projects', $this->buildProjectPayload(
             'migration-test-'.substr(md5(uniqid()), 0, 6),
-            ['service_type' => 'xaas', 'runtime' => 'python', 'runtime_version' => '3.12', 'trigger_type' => 'http'],
+            ['service_type' => 'xaas', 'runtime' => 'python', 'trigger_type' => 'http'],
             $regionId,
         ));
 

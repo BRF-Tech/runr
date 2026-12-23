@@ -20,8 +20,8 @@
     @if (is_file(public_path('api/vendor/scalar/api-reference.js')))
         <script src="/api/vendor/scalar/api-reference.js"></script>
     @else
-        <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.85.0/dist/browser/standalone.js"
-                integrity="sha384-AFQZ3EtrUL5WZ6bmH4IJDGTnipFpTk1ot4TwMFuHfnV6KGSF31Q2aXGNuyhu0nNZ"
+        <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0/dist/browser/standalone.js"
+                integrity="sha384-xe2T/vWpnA8/GyHv6E94/qAF/Ajwj9UzVI2Q5fRon0voFzu5RRIIc+3+XDsFp5zB"
                 crossorigin="anonymous"></script>
     @endif
     <script>

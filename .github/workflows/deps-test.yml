@@ -194,8 +194,8 @@ jobs:
       mirror: ${{ steps.bumps.outputs.mirror }}
     env:
       # the helm of the API image (api/Dockerfile.prod)
-      HELM_VERSION: v4.3.2
-      HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+      HELM_VERSION: v4.3.3
+      HELM_SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
       # whether the reqs mirror has the image a bump moved to (anonymously)
       CRANE_VERSION: v0.22.1
       CRANE_SHA256: 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
@@ -250,7 +250,7 @@ jobs:
       - run: npm install -g npm@11 --no-audit --no-fund
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
       - name: Composer install (api)
         working-directory: ${{ runner.temp }}/origin/api
@@ -446,7 +446,7 @@ jobs:
       - if: startsWith(matrix.command, 'go:')
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
       - if: matrix.command == 'go:terraform-provider-runr'
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -554,8 +554,8 @@ jobs:
       any: ${{ steps.batch.outputs.any }}
     env:
       # the helm of the API image (api/Dockerfile.prod)
-      HELM_VERSION: v4.3.2
-      HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+      HELM_VERSION: v4.3.3
+      HELM_SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -612,7 +612,7 @@ jobs:
       - if: steps.clone.outputs.remake == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
       - name: Composer install (api)
         if: steps.clone.outputs.remake == 'true'
@@ -744,7 +744,7 @@ jobs:
       - if: startsWith(matrix.command, 'go:')
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
       - if: matrix.command == 'go:terraform-provider-runr'
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
@@ -883,8 +883,8 @@ jobs:
       # the artifacts of release-images.yml's run, and the run of the bumps the release moved under
       actions: write
     env:
-      HELM_VERSION: v4.3.2
-      HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+      HELM_VERSION: v4.3.3
+      HELM_SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
       CRANE_VERSION: v0.22.1
       CRANE_SHA256: 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
     steps:
@@ -967,7 +967,7 @@ jobs:
       - if: steps.pick.outputs.release == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
       # the files of the release's tree, as ci.yml scans every commit (its allowlist .gitleaks.toml),
       # before anything is pushed: findings stop the release

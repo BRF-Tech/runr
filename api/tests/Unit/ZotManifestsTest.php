@@ -23,7 +23,7 @@ class ZotManifestsTest extends TestCase
         parent::tearDown();
     }
 
-    // ── Helm values (zot chart 0.1.135) ─────────────────────────────────────
+    // ── Helm values (zot chart 0.2.2) ─────────────────────────────────────
 
     public function test_pvc_values_use_chart_keys(): void
     {
@@ -569,7 +569,7 @@ TOML);
     public function test_sync_errors_surface_from_zot_2_1_22_on(): void
     {
         $this->assertTrue(ZotManifests::surfacesSyncErrors('ghcr.io/project-zot/zot:v2.1.22'));
-        $this->assertTrue(ZotManifests::surfacesSyncErrors('ghcr.io/project-zot/zot:v2.1.23'));
+        $this->assertTrue(ZotManifests::surfacesSyncErrors('ghcr.io/project-zot/zot:v2.1.24'));
         $this->assertTrue(ZotManifests::surfacesSyncErrors('registry.local:5000/zot:2.2.0@sha256:'.str_repeat('a', 64)));
         $this->assertFalse(ZotManifests::surfacesSyncErrors('ghcr.io/project-zot/zot:v2.1.21'));
         $this->assertFalse(ZotManifests::surfacesSyncErrors('ghcr.io/project-zot/zot@sha256:'.str_repeat('b', 64)));

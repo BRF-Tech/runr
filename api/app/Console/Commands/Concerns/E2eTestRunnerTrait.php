@@ -263,21 +263,22 @@ trait E2eTestRunnerTrait
 
     /**
      * Waits for the build of the case's version. A build a package registry on the internet
-     * failed (upstreamRefusal()) is built once more, from a version saved again, a minute later.
+     * failed (upstreamRefusal()) is built again from a version saved again, a minute later and, when
+     * the registry still refuses (a 429 lasts minutes), once more four minutes after that.
      */
     private function waitSingleBuild(array &$test): bool
     {
         // Compiled custom runtimes may first wait for their runtime image (BuildVersionJob)
         $deadline = time() + 900;
-        $builtAgain = false;
+        $waits = [60, 240];
         while (time() < $deadline) {
             $v = Version::find($test['versionId']);
             if (! $v || $v->build_status === 'failed') {
                 $refusal = $v ? self::upstreamRefusal((string) $v->build_error) : null;
-                if ($refusal !== null && ! $builtAgain) {
-                    $builtAgain = true;
-                    $this->line("  <fg=yellow>↻</> {$test['name']} — a package registry failed the build ({$refusal}): building once more in 60 s");
-                    sleep(60);
+                if ($refusal !== null && $waits !== []) {
+                    $wait = array_shift($waits);
+                    $this->line("  <fg=yellow>↻</> {$test['name']} — a package registry failed the build ({$refusal}): building again in {$wait} s");
+                    sleep($wait);
                     $versionId = $this->saveAndGetVersion($test['projectId'], $test['config'], []);
                     if ($versionId) {
                         $test['versionId'] = $versionId;

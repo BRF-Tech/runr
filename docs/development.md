@@ -667,7 +667,7 @@ go test -race ./...       # the race detector needs cgo (gcc)
 
 Without a local Go toolchain:
 `docker run --rm -v "$PWD":/src -w /src/runtime/agent ghcr.io/brf-tech/runr/reqs/golang:1.27-alpine sh -c 'apk add --no-cache build-base && CGO_ENABLED=1 go test -race ./...'`
-(CI's `go` job runs Go 1.27.4; `GOTOOLCHAIN=auto` fetches a newer toolchain for a module that asks for one).
+(CI's `go` job runs Go 1.27.5; `GOTOOLCHAIN=auto` fetches a newer toolchain for a module that asks for one).
 The queue-consumer stream tests use an in-process miniredis; set
 `QC_TEST_REDIS=localhost:6379` to run them against a real Redis. The Sentry tunnel's tests
 (`proxy/`) need no Redis either: the handlers and the worker run against an in-memory queue, the
@@ -1069,15 +1069,16 @@ pins, sends the bump to a person. A release download that answers 5xx or 429 is 
 comes through the GitHub API's asset endpoint (`ci/deps/fetch.sh`, the filex bot's #1808). What
 each pin's line is: helm, Scalar, syft, cosign, oras, kind, cloud-provider-kind, kubeconform, crane,
 actionlint, gitleaks, Terraform and govulncheck move within their major (a 0.x version: its minor);
-kubectl within its minor (one minor of the Kubernetes it talks to); a newer line is a finding of
+kubectl within its minor (one minor of the Kubernetes it talks to; the workflows' is the minor of the
+suites' Kind node and moves with it, `ci/deps/holds.txt`); a newer line is a finding of
 its own. The API image carries a kubectl for every second Kubernetes minor (`kubectl-1.31`,
 `kubectl-1.33`, `kubectl-1.35`, `kubectl-1.37`: each covers the clusters of the minor below and the
 one above it, and the API runs the one of each region's minor, `KubectlBinary`): each row moves its
-own patch, and only the newest one's line is `minor`, the others' `patch` (a newer minor is no
-finding of theirs). A Kubernetes minor newer than the newest one's is that row's finding: with 1.38
-the set still covers every cluster (1.37 is within one minor of it); when 1.39 is out a person adds
-`kubectl-1.39` (its `ARG KUBECTL_1_39_VERSION`, its checksums in both API Dockerfiles, its row with
-line `minor`, the previous newest one's line `patch`, the docs that list the set); the image
+own patch, and only the newest one's line is `minor2`, the others' `patch` (a newer minor is no
+finding of theirs). A Kubernetes minor two above the newest one's is that row's finding: with 1.38
+the set still covers every cluster (1.37 is within one minor of it), so 1.38 is none; when 1.39 is
+out a person adds `kubectl-1.39` (its `ARG KUBECTL_1_39_VERSION`, its checksums in both API
+Dockerfiles, its row with line `minor2`, the previous newest one's line `patch`, the docs that list the set); the image
 build refuses a pin outside its directory's minor. containerd-shim-spin (its version without
 RunR's `-runr.N`) is RunR's patched build of upstream: every newer release is a person's. The workflows' `go-version`, `node-version` and
 `php-version` are toolchains the code is written for: only a newer line is a finding (the Go one
@@ -1300,7 +1301,7 @@ renders nothing new (`ci/deps/dead-values.php`). The bump sends a chart that sto
 them to a person, and its report lists the ones that wait for a condition.
 
 Locally, in a clean clone of the origin at the last release tag with `composer install` done in
-`api/`: `bash ci/deps-bump.sh traefik 43.0.0` makes the change the bot would commit (`git diff`),
+`api/`: `bash ci/deps-bump.sh traefik 43.3.1` makes the change the bot would commit (`git diff`),
 and its report says what it compared; `--no-render` leaves out the chart rendering.
 `bash ci/deps/release-pins.sh <x.y.z> <x.y.z+1> --server-only --check-only` lists the docs lines
 that would stop a release.
@@ -1442,6 +1443,16 @@ stack running (Compose project `runr-upgrade`, API on `127.0.0.1:18060`).
   (`RUNR_COMPOSE_NETWORK`, `RUNR_API_IMAGE`, `RUNR_VENDOR_IMAGE`), so neither stack reaches the
   other's database, Redis or images; Mailpit's ports go to free host ports unless
   `MAILPIT_SMTP_PORT` / `MAILPIT_UI_PORT` are set (`docker compose port mailpit 8025` shows the UI's)
+- **Docker Engine in WSL 2**: the run uses the `kind`, `kubectl`, `helm` and `cloud-provider-kind`
+  found first on `PATH`, so put the versions of `kind-suite.yml` (`KIND_VERSION` and the others)
+  first: an older `kind` stops at `kubeadm init` ("your configuration file uses an old API spec:
+  kubeadm.k8s.io/v1beta3") on the mirror's newest `kindest-node`. Cloud Provider KIND runs there
+  with `--enable-lb-tunnel=false` (a wrapper script named `cloud-provider-kind` early on `PATH`
+  does it). With the tunnel, Traefik's LoadBalancer Service gets no address, and the serving install's
+  `helm upgrade --install traefik … --wait` ends after 10 minutes ("serving: timeout (10m)",
+  "Could not create/find test region"). With `KIND_WORKERS=0 KIND_PRELOAD=0`, the main suite
+  (`runtime/ci.sh test`) had written ~6.5 GB to Docker's root when Knative Serving installed
+  (measured there). The suite's functions add to that: see **Little free disk** below
 - **Slow disks**: `KIND_ETCD_IN_MEMORY=1` keeps etcd's data on the control-plane's tmpfs; for hosts
   where etcd's fsyncs time out (`etcdserver: request timed out`, build Jobs that never start).
   `test-ai` sets it by default, since its region setup installs several Helm charts while the
@@ -1493,10 +1504,11 @@ stack running (Compose project `runr-upgrade`, API on `127.0.0.1:18060`).
 - **A package registry that failed a build**: the cases' dependencies are public and pinned, so a
   build whose error shows a registry on the internet refusing or failing a download (HTTP 403, 429
   or 5xx, a connection that broke or never opened; a line naming a private or cluster address never
-  counts, `E2eTestRunnerTrait::upstreamRefusal()`) is saved and built once more a minute later; the
-  log says so (`↻ faas-java-25.0-http — a package registry failed the build (…): building once more
-  in 60 s`). Maven Central answers 429, and 403 to an address it blocked, when a hosted runner's
-  shared egress address is among its heaviest consumers. A second failure fails the case
+  counts, `E2eTestRunnerTrait::upstreamRefusal()`) is saved and built again a minute later and,
+  refused again, once more four minutes after that; the log says so (`↻ faas-java-25.0-http — a
+  package registry failed the build (…): building again in 60 s`). Maven Central answers 429, and
+  403 to an address it blocked, when a hosted runner's shared egress address is among its heaviest
+  consumers. A third failure fails the case
 - **Cleanup**: `docker compose down` + Kind cluster deletion (unless `--no-cleanup`); with `KIND_LOCK`,
   the lock is released only once the cluster is gone (the delete is retried; a cluster that cannot be
   deleted keeps the lock and the run says how to remove both). A run stopped from outside cleans up

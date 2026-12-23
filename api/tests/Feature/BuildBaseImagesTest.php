@@ -108,7 +108,7 @@ class BuildBaseImagesTest extends TestCase
         $this->assertMatchesRegularExpression('~^ghcr\.io/osscontainertools/kaniko:v\d+\.\d+\.\d+$~', BuildManifests::KANIKO_IMAGE);
         $this->assertContains(BuildManifests::KANIKO_IMAGE, config('knative.prepull_images'));
         // the copy-src init container: a supported Alpine (3.20 ended 2026-04-01), pre-pulled too
-        $this->assertSame('ghcr.io/brf-tech/runr/reqs/alpine:3.24', BuildManifests::INIT_IMAGE);
+        $this->assertSame('ghcr.io/brf-tech/runr/reqs/alpine:3.25', BuildManifests::INIT_IMAGE);
         $this->assertContains(BuildManifests::INIT_IMAGE, config('knative.prepull_images'));
 
         $this->submit($this->buildVersion('python', null));

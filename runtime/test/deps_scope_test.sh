@@ -105,7 +105,7 @@ for row in "${DEPS_PINS[@]}"; do
   what="DEPS_PINS ${g} ${name}"
   [ "$(deps_field "$(deps_pkg_row "$g" || true)" 2)" = pins ] || fail "${what}: ${g} is no group of kind pins"
   [ "$(grep -c "^  \"${g}|${name}|" "$root/ci/deps/packages.sh")" = 1 ] || fail "${what}: not one row"
-  [[ "$(deps_field "$row" 4)" =~ ^(major|minor|patch|person|toolchain-major|toolchain-minor)$ ]] || fail "${what}: no line $(deps_field "$row" 4)"
+  [[ "$(deps_field "$row" 4)" =~ ^(major|minor|minor2|patch|person|toolchain-major|toolchain-minor)$ ]] || fail "${what}: no line $(deps_field "$row" 4)"
   [[ "$spec" =~ ^(-|(sum|build|digest|npm|crate):[a-z0-9,-]*:.*)$ ]] || fail "${what}: no checksum kind ${spec}"
   case "$g:$path" in pins-ci:next|pins-images:release|pins-images:own) ;; *) fail "${what}: path ${path} in ${g}" ;; esac
   vers=""
@@ -147,7 +147,8 @@ echo "ok - every version pin of the Dockerfiles and workflows is a row of DEPS_P
 # the API image's kubectl set (KubectlBinary): every second Kubernetes minor from the one above
 # RunR's oldest (knative.min_k8s_minor), so each cluster RunR accepts has a kubectl within one minor;
 # a row per kubectl, the same set in both API Dockerfiles, each pin of its directory's minor, and
-# only the newest row's line minor (it reports a newer Kubernetes minor), the others' patch
+# only the newest row's line minor2 (it reports a Kubernetes minor the set does not cover), the
+# others' patch
 min_k8s="$(sed -nE "s/.*'min_k8s_minor' => \(int\) env\('KNATIVE_MIN_K8S_MINOR', ([0-9]+)\).*/\1/p" "$root/api/config/knative.php")"
 [ -n "$min_k8s" ] || fail "no knative.min_k8s_minor in api/config/knative.php"
 set_prod="$(sed -nE 's/^ARG KUBECTL_1_([0-9]+)_VERSION=v1\.([0-9]+)\.[0-9]+$/\1 \2/p' "$root/api/Dockerfile.prod")"
@@ -170,12 +171,12 @@ for row in "${DEPS_PINS[@]}"; do
   [ "$(deps_field "$row" 1)" = pins-images ] && [[ "$name" == kubectl* ]] || continue
   m="${name#kubectl-1.}"
   grep -qx "${m} ${m}" <<<"$set_prod" || fail "DEPS_PINS ${name}: no kubectl of the API image"
-  if [ "$m" = "$newest" ]; then line=minor; else line=patch; fi
+  if [ "$m" = "$newest" ]; then line=minor2; else line=patch; fi
   [ "$(deps_field "$row" 4)" = "$line" ] || fail "DEPS_PINS ${name}: line $(deps_field "$row" 4), not ${line}"
 done
 grep -qF "'kubectl_dir' => '/usr/local/lib/runr/kubectl'" "$root/api/config/sandbox.php" && grep -qF 'mkdir -p "/usr/local/lib/runr/kubectl/$1"' "$root/api/Dockerfile.prod" \
   || fail "the API image's kubectl directory is not sandbox.exec.kubectl_dir"
-echo "ok - the API image's kubectl set: every second minor from 1.$((min_k8s + 1)) to 1.${newest}, one row each (the newest reports a new minor), the same in both API Dockerfiles"
+echo "ok - the API image's kubectl set: every second minor from 1.$((min_k8s + 1)) to 1.${newest}, one row each (the newest reports the minor after next), the same in both API Dockerfiles"
 
 # --- the fixture repository ----------------------------------------------------------------------------
 mkdir -p "$tmp/bin"
@@ -343,7 +344,7 @@ echo '{"dependencies": {"@runr/workflows": "^0.1.0"}}' > "$repo/examples/workflo
 # this repository pins (.github/workflows/*.yml: tools.yml); its upstream's releases: that version
 # (more for the tests, below). Checksums of the tested pins: placeholders, the npm file's real ones
 sha() { printf '%s%063d' "$1" "$2"; }
-declare -A fixv=([pins-images/helm]=v3.16.0 [pins-ci/helm]=v3.16.0 [pins-images/kubectl-1.35]=v1.35.9 [pins-images/scalar]=1.75.1
+declare -A fixv=([pins-images/helm]=v3.16.0 [pins-ci/helm]=v3.16.0 [pins-images/kubectl-1.35]=v1.35.9 [pins-images/kubectl-1.37]=v1.37.3 [pins-ci/kubectl]=v1.37.3 [pins-images/scalar]=1.75.1
   [pins-images/syft]=1.18.1 [pins-images/cosign]=2.4.1 [pins-images/containerd-shim-spin]=v0.26.0 [pins-ci/kind]=v0.31.0
   [pins-ci/cloud-provider-kind]=v0.10.0 [pins-ci/go]=1.26.9 [pins-ci/node]=22)
 gh="$tmp/gh"
@@ -400,6 +401,8 @@ mkdir -p "$repo/api" "$repo/vue" "$repo/sdk/node" "$repo/sdk/sandbox/node" "$rep
 cat > "$repo/api/composer.json" <<'EOF'
 {"require": {"php": "^8.2", "laravel/framework": "^12.0", "dedoc/scramble": "^0.12"}, "require-dev": {"phpunit/phpunit": "^11.5"}}
 EOF
+mkdir -p "$repo/api/Modules/Billing"
+echo '{"name": "runr/billing", "require": {"laravel/framework": "^12.0"}}' > "$repo/api/Modules/Billing/composer.json"
 cat > "$repo/api/composer.lock" <<'EOF'
 {"content-hash": "h", "packages": [{"name": "laravel/framework", "version": "v12.3.1"}, {"name": "dedoc/scramble", "version": "v0.12.1"}, {"name": "transitive/prod", "version": "1.0.0"}],
  "packages-dev": [{"name": "phpunit/phpunit", "version": "11.5.3"}, {"name": "transitive/dev", "version": "2.0.0"}]}
@@ -488,7 +491,7 @@ chmod +x "$tmp/bin/govulncheck"
 # release of the patched Spin shim, kind's patch and next 0.x line; Go's next line and its patch,
 # Node's LTS lines
 uptag helm/helm v3.16.4 v4.0.1
-uptag kubernetes/kubernetes v1.35.10 v1.36.2 v1.35.11-rc.0 v1.38.1
+uptag kubernetes/kubernetes v1.35.10 v1.36.2 v1.35.11-rc.0 v1.38.1 v1.39.1
 uptag anchore/syft v1.19.0
 uptag spinframework/containerd-shim-spin v0.27.0
 uptag kubernetes-sigs/kind v0.31.1 v0.32.0
@@ -573,11 +576,15 @@ echo "ok - detection: one finding per group with its marker, an urgent one with 
 p="$(marker 'deps: pins-images [')"
 [ "$(jq -c '[.updates[] | [.name, .from, .to]]' <<<"$p")" = '[["helm","v3.16.0","v3.16.4"],["kubectl-1.35","v1.35.9","v1.35.10"],["scalar","1.75.1","1.78.0"],["syft","1.18.1","1.19.0"]]' ] \
   && [ "$(jq -c '.updates[0].files' <<<"$p")" = '["api/Dockerfile","api/Dockerfile.prod"]' ] || fail "the images' pins: ${p}"
-grep -qxF "$(ot pins-images helm v4.0.1 v3)" <<<"$titles" && grep -qxF "$(ot pins-images kubectl-1.37 v1.38.1 v1.37)" <<<"$titles" \
+grep -qxF "$(ot pins-images helm v4.0.1 v3)" <<<"$titles" && grep -qxF "$(ot pins-images kubectl-1.37 v1.39.1 v1.37)" <<<"$titles" \
   && grep -qxF "$(ot pins-images containerd-shim-spin v0.27.0 v0.26.0)" <<<"$titles" || fail "the images' pins outside their line: ${titles}"
-# the older kubectls of the set: their patches only (Kubernetes 1.36 and 1.38 are no finding of theirs)
+# the older kubectls of the set: their patches only (Kubernetes 1.36 and 1.39 are no finding of theirs)
 ! grep -qE '^deps: pins-images--kubectl-1-3[135] ' <<<"$titles" || fail "an older kubectl of the set reported a newer minor: ${titles}"
-grep -qF 'a person adds the next minor to its set' "$(grep -l -F "$(ot pins-images kubectl-1.37 v1.38.1 v1.37)" "$rd"/*.md)" || fail "the newest kubectl's finding does not say what to do"
+grep -qF 'a person adds the next minor to its set' "$(grep -l -F "$(ot pins-images kubectl-1.37 v1.39.1 v1.37)" "$rd"/*.md)" || fail "the newest kubectl's finding does not say what to do"
+# a newest Kubernetes minor the newest kubectl covers (one above its own) is no finding
+git -C "$gh/kubernetes/kubernetes" tag -d v1.39.1 >/dev/null
+RELEASES_REPORT_DIR="$tmp/releases-k8s" bash "$repo/ci/check-package-releases.sh" pins >/dev/null 2>&1 || true
+[ -d "$tmp/releases-k8s" ] && ! grep -rqF 'pins-images--kubectl-1-37' "$tmp/releases-k8s" || fail "Kubernetes 1.38, which kubectl 1.37 covers, is a finding"
 p="$(marker 'deps: pins-ci [')"
 [ "$(jq -c '[.updates[] | [.name, .from, .to]]' <<<"$p")" = '[["helm","v3.16.0","v3.16.4"],["kind","v0.31.0","v0.31.1"]]' ] \
   && [ "$(jq -c '.updates[1].files' <<<"$p")" = '[".github/workflows/tools.yml"]' ] || fail "the workflows' pins: ${p}"
@@ -930,7 +937,8 @@ ob npm-vue--vite '{"name": "vite", "from": "6.4.5", "to": "8.3.8", "constraint":
 printf '%s\n' 'laravel/framework v13.42.0' > "$FAKE/composer-versions"
 ob composer-api--laravel-framework '{"name": "laravel/framework", "from": "v12.3.1", "to": "v13.42.0", "constraint": "^12.0", "files": ["api/composer.json"]}'
 [ "$rc" = 0 ] && [ "$(cat "$tmp/r-composer-api--laravel-framework/path")" = release ] && grep -qF '"laravel/framework": "^13.42"' "$repo/api/composer.json" \
-  && [ "$(git -C "$repo" diff --name-only | sort | paste -sd ' ')" = "CHANGELOG.md api/composer.json api/composer.lock" ] \
+  && grep -qF '"laravel/framework": "^13.42"' "$repo/api/Modules/Billing/composer.json" \
+  && [ "$(git -C "$repo" diff --name-only | sort | paste -sd ' ')" = "CHANGELOG.md api/Modules/Billing/composer.json api/composer.json api/composer.lock" ] \
   && cl | grep -qF -- '- **API Composer packages: laravel/framework v13.42.0** (a new major version: ' \
   || fail "a composer major: rc ${rc}, $(cat "$tmp/r-composer-api--laravel-framework/summary.md" 2>/dev/null) $(tail -n 5 "$tmp/bump.log")"
 # go: a new major path in go.mod and the imports (of the module and its packages); go.sum
@@ -992,7 +1000,7 @@ ob docker--ghcr-io-brf-tech-runr-reqs-golang '{"name": "ghcr.io/brf-tech/runr/re
 [ "$rc" = 2 ] && grep -qF 'new Go toolchain line' "$tmp/r-docker--ghcr-io-brf-tech-runr-reqs-golang/summary.md" && unchanged || fail "a golang line moved: rc ${rc}"
 ob pins-ci--go '{"name": "go", "from": "1.26.9", "to": "1.27.x", "constraint": "go 1.26.9", "where": "every go.mod'"'"'s go line", "files": []}'
 [ "$rc" = 2 ] && grep -qF "every go.mod's go line" "$tmp/r-pins-ci--go/summary.md" && unchanged || fail "the Go toolchain moved: rc ${rc}"
-ob pins-images--kubectl-1-37 "{\"name\": \"kubectl-1.37\", \"from\": \"${kv37}\", \"to\": \"v1.38.1\", \"constraint\": \"v1.37\", \"files\": [\"api/Dockerfile\", \"api/Dockerfile.prod\"]}"
+ob pins-images--kubectl-1-37 "{\"name\": \"kubectl-1.37\", \"from\": \"${kv37}\", \"to\": \"v1.39.1\", \"constraint\": \"v1.37\", \"files\": [\"api/Dockerfile\", \"api/Dockerfile.prod\"]}"
 [ "$rc" = 2 ] && grep -qF 'a new row of the set' "$tmp/r-pins-images--kubectl-1-37/summary.md" && unchanged || fail "a new kubectl minor moved: rc ${rc}"
 # an update outside the constraint whose fields a command would take apart: refused
 ob npm-vue--vite '{"name": "vite", "from": "6.4.5", "to": "8.3.8", "constraint": "^6.4.5`id`", "files": ["vue/package.json"]}'

@@ -51,7 +51,7 @@ class RegistrySyncConfigReconcileStepTest extends TestCase
         return $config;
     }
 
-    private function seedZot(array $config, string $kind = 'statefulsets', string $image = 'ghcr.io/project-zot/zot:v2.1.23'): void
+    private function seedZot(array $config, string $kind = 'statefulsets', string $image = 'ghcr.io/project-zot/zot:v2.1.24'): void
     {
         $this->objects['configmaps/'.ZotRegistryService::ZOT_CONFIG_MAP] = [
             'metadata' => ['name' => ZotRegistryService::ZOT_CONFIG_MAP],
@@ -218,7 +218,7 @@ class RegistrySyncConfigReconcileStepTest extends TestCase
         $config = $this->installedConfig();
         unset($config['http']['compat']);
         $config['extensions']['sync']['registries'] = ZotManifests::syncRegistries(true, false);
-        $this->seedZot($config, 'statefulsets', 'ghcr.io/project-zot/zot:v2.1.23');
+        $this->seedZot($config, 'statefulsets', 'ghcr.io/project-zot/zot:v2.1.24');
 
         $lines = (new RegistrySyncConfigStep)->run($this->cluster($this->region()), false);
 

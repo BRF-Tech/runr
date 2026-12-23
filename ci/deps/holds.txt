@@ -24,6 +24,9 @@ pins-images containerd-shim-wasm * the crate containerd-shim-spin's Cargo.lock l
 # CI tests the API on the oldest PHP RunR supports (api/composer.json: php ^8.2; api-tests.yml
 # checks 8.2.35 or later); the API image ships its own (PHP_MIN_VERSION)
 pins-ci php * the API's tests run on the oldest PHP of api/composer.json's php constraint on purpose: it moves when that constraint does, by a person
+# The Kind suites' kubectl is the minor of their Kind node (runtime/test/ci_workflows_test.sh), and
+# Kind v0.33.0, its newest release, has no node image of Kubernetes 1.38 (#123)
+pins-ci kubectl >=1.38.0 the Kind suites run kubectl of their node's minor, and the newest Kind (v0.33.0) runs Kubernetes 1.37 at most: a person moves kubectl, the Kind release and the node image together once Kind ships a 1.38 node
 # RunR's own SDKs, which the examples use (neither is on npm or PyPI today: a package held for
 # good need not be on its registry)
 npm-example-workflows @runr/workflows * RunR's own Workflow SDK (sdk/node): the example follows its releases, by a person

@@ -4,9 +4,9 @@
 #                      WebAssembly suite (test:e2e --suite=wasm, E2eTestWasmTrait): installs the spin
 #                      shim into the Kind nodes through the API (WasmInstallService: wasm-installer
 #                      DaemonSet, containerd config, RuntimeClass wasmtime-spin-v2, Knative features),
-#                      deploys the Rust and JavaScript examples of examples/wasm as wasm-rust / wasm-js
-#                      4.2 functions and wasm-rust 4.1's starter (build Job → Spin OCI artifact in the
-#                      region registry), calls them, prints the cold start after scale-to-zero
+#                      deploys the Rust, Go and JavaScript examples of examples/wasm as wasm-rust /
+#                      wasm-js 4.2 and wasm-go 4.1 functions, and wasm-rust 4.1's starter (build Job →
+#                      Spin OCI artifact in the region registry), calls them, prints the cold start after scale-to-zero
 #                      (WASM_COLD_STARTS runs, default 3, with the median), then deletes them and
 #                      uninstalls WebAssembly support.
 # prepare_wasm_e2e   — D-Bus in the Kind nodes and the image of RunR's Spin shim loaded into them
@@ -18,8 +18,8 @@
 #
 # KIND_LOCK          — one Kind cluster at a time on a shared host: defaults to /tmp/runr-kind.lock here
 #                      (the lock test-runtimes uses; see acquire_kind_lock in test-runtimes.sh).
-# WASM_E2E_IMAGES    — build images to prepare, LANG:VERSION (default "rust:4.1 rust:4.2 js:4.2", with
-#                      the pins of runtime-images.sh: what the suite deploys).
+# WASM_E2E_IMAGES    — build images to prepare, LANG:VERSION (default "rust:4.1 rust:4.2 go:4.1 js:4.2",
+#                      with the pins of runtime-images.sh: what the suite deploys).
 
 # kind_nodes_dbus CLUSTER — D-Bus in the Kind nodes. With the kubelet's systemd cgroup driver the
 # Spin shim creates its containers' cgroups through systemd, over D-Bus; Kind's node image runs
@@ -67,7 +67,7 @@ kind_load_wasm_shim() {
 
 prepare_wasm_e2e() {
   local cluster="$1"
-  local images="${WASM_E2E_IMAGES:-rust:${WASM_RUNTIME_VERSION} rust:${WASM_NEXT_VERSION} js:${WASM_NEXT_VERSION}}"
+  local images="${WASM_E2E_IMAGES:-rust:${WASM_RUNTIME_VERSION} rust:${WASM_NEXT_VERSION} go:${WASM_RUNTIME_VERSION} js:${WASM_NEXT_VERSION}}"
 
   echo ""
   echo "Preparing the WebAssembly e2e..."

@@ -214,7 +214,7 @@ class RegionChangePathsTest extends TestCase
 
         app(KnativeInstallService::class)->applyMonitoring($region, ['prometheus'], false);
 
-        $this->assertSame(['knative prometheus-community/kube-prometheus-stack 94.1.0'], $installs);
+        $this->assertSame(['knative prometheus-community/kube-prometheus-stack 96.9.3'], $installs);
         $this->assertNotNull($region->fresh()->prometheus_url);
     }
 }

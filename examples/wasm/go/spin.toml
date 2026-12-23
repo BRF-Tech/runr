@@ -17,5 +17,8 @@ source = "main.wasm"
 # outbound HTTP(S) to any host; narrow it in a project's own spin.toml
 allowed_outbound_hosts = ["https://*:*", "http://*:*"]
 
+# -scheduler=none: the SDK's request handler is an export called outside any goroutine, and TinyGo
+# 0.44 and later trap there on the first defer when they have a scheduler. A handler cannot start
+# goroutines (waiting for one trapped before, too): `go` is a build error.
 [component.function.build]
-command = "tinygo build -target=wasip1 -gc=leaking -buildmode=c-shared -no-debug -o main.wasm ."
+command = "tinygo build -target=wasip1 -gc=leaking -scheduler=none -buildmode=c-shared -no-debug -o main.wasm ."

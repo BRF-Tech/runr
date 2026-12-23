@@ -1,6 +1,6 @@
 module github.com/brf-tech/runr/runtime/image-upload
 
-go 1.27.4
+go 1.27.5
 
 require github.com/google/go-containerregistry v0.22.1
 

@@ -8,11 +8,11 @@
 # Release binaries are verified against the checksums file of their release.
 ARG TRIVY_VERSION=0.77.0
 
-FROM --platform=$BUILDPLATFORM ghcr.io/brf-tech/runr/reqs/alpine:3.24 AS tools
+FROM --platform=$BUILDPLATFORM ghcr.io/brf-tech/runr/reqs/alpine:3.25 AS tools
 ARG TARGETARCH
-ARG SYFT_VERSION=1.57.2
-ARG COSIGN_VERSION=3.1.6
-ARG ORAS_VERSION=1.4.0
+ARG SYFT_VERSION=1.58.0
+ARG COSIGN_VERSION=3.1.7
+ARG ORAS_VERSION=1.5.0
 WORKDIR /dl
 RUN set -eux; \
     arch="${TARGETARCH:-amd64}"; \

@@ -20,9 +20,9 @@ use App\Services\Wasm\WasmShim;
  *  2b. upgrade of a region an earlier build prepared (wasmUpgrade): the nodes get the upstream
  *     Spin shim back through the installer such a build applied, region:reconcile's WasmSandboxStep
  *     queues the install of this release and the installer replaces the binary with RunR's build;
- *  3. deploys the Rust and JavaScript examples (examples/wasm, copied into the API container at
- *     --examples/wasm) as XaaS projects of wasm-rust / wasm-js 4.2, and wasm-rust 4.1's starter
- *     (the SDK generation next to 4.2): build Job → Spin OCI artifact in the region registry →
+ *  3. deploys the Rust, Go and JavaScript examples (examples/wasm, copied into the API container at
+ *     --examples/wasm) as XaaS projects of wasm-rust / wasm-js 4.2 and wasm-go 4.1, and wasm-rust
+ *     4.1's starter (the SDK generation next to 4.2): build Job → Spin OCI artifact in the region registry →
  *     Knative Service under the spin shim (queue-proxy as a Linux container);
  *  4. calls them (?name=RunR) and checks the body and the pod spec (runtimeClassName, nodeSelector);
  *  5. waits until each scaled to zero and times the next call — WASM_COLD_STARTS times (default 3)
@@ -38,7 +38,7 @@ trait E2eTestWasmTrait
         $this->info('');
         $this->info('── WebAssembly (runwasi / Spin) ──');
 
-        if (! is_file("{$dir}/rust/lib.rs") || ! is_file("{$dir}/js/index.js")) {
+        if (! is_file("{$dir}/rust/lib.rs") || ! is_file("{$dir}/go/main.go") || ! is_file("{$dir}/js/index.js")) {
             $this->error("WebAssembly examples not found at {$dir} (docker compose cp examples/wasm api:{$dir})");
 
             return [$this->failedEntry('wasm-examples', "examples missing at {$dir}", $regionId)];
@@ -61,6 +61,7 @@ trait E2eTestWasmTrait
         $tests = [
             $this->runtimeEntry('wasm-rust-http', 'wasm-rust', 'http', (string) file_get_contents("{$dir}/rust/lib.rs"), $regionId, ['body' => 'Hello, RunR! (from Rust, Wasm)'], '4.2'),
             $this->runtimeEntry('wasm-rust-41-http', 'wasm-rust', 'http', $rust41, $regionId, ['body' => 'Hello, RunR! (from Rust, Wasm)'], '4.1'),
+            $this->runtimeEntry('wasm-go-http', 'wasm-go', 'http', (string) file_get_contents("{$dir}/go/main.go"), $regionId, ['body' => 'Hello, RunR! (from Go, Wasm)'], '4.1'),
             $this->runtimeEntry('wasm-js-http', 'wasm-js', 'http', (string) file_get_contents("{$dir}/js/index.js"), $regionId, ['body' => 'Hello, RunR! (from JavaScript, Wasm)'], '4.2'),
         ];
 

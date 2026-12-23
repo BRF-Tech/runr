@@ -22,7 +22,7 @@
         "sentry/sentry-laravel": "^4.22",
         "socialiteproviders/gitlab": "^4.0",
         "socialiteproviders/manager": "^4.0",
-        "socialiteproviders/microsoft": "^4.0",
+        "socialiteproviders/microsoft": "^5.0",
         "stancl/tenancy": "^3.0",
         "symfony/yaml": "^7.4"
     },

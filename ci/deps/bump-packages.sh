@@ -645,10 +645,17 @@ outside_go_edit() {
   return 0
 }
 
-# outside_edit TREE — the manifest's constraint moved in TREE (composer, npm, go)
+# outside_edit TREE — the manifest's constraint moved in TREE (composer, npm, go); composer: in the
+# API modules' manifests too, which are merged into api/composer.json and name the same constraint
+# (api/tests/Unit/ComposerModulesTest.php)
 outside_edit() {
+  local f
   case "$pkg_kind" in
-    composer) outside_json_edit "$1" "$pkg_dir/composer.json" ;;
+    composer)
+      outside_json_edit "$1" "$pkg_dir/composer.json" || return 1
+      while IFS= read -r f; do
+        [ -z "$f" ] || outside_json_edit "$1" "$f" || true
+      done < <(git -C "$1" ls-files -- "$pkg_dir/Modules/*/composer.json") ;;
     npm) outside_json_edit "$1" "$pkg_dir/package.json" ;;
     go) outside_go_edit "$1" ;;
   esac
@@ -798,8 +805,8 @@ outside_pins() {
       fi
       outside_refuse "${o_name} ${o_to} is a new line of a toolchain the code is written for (DEPS_PINS: ${line}): the workflows' ${o_name}-version moves with the code, which a person does" ;;
     person) outside_refuse "${o_name} ${o_to}: RunR builds this upstream with patches of its own (DEPS_PINS: person), so a person moves it with them" ;;
-    minor)
-      [ "$pkg_group" != pins-images ] || outside_refuse "${o_name} ${o_to} is a new Kubernetes minor: the API image carries one kubectl for every second minor, so a new minor is a new row of the set (its ARG, its checksums in both API Dockerfiles, its DEPS_PINS row, the docs that list the set), which a person adds" ;;
+    minor2)
+      outside_refuse "${o_name} ${o_to} is a new Kubernetes minor: the API image carries one kubectl for every second minor, so a new minor is a new row of the set (its ARG, its checksums in both API Dockerfiles, its DEPS_PINS row, the docs that list the set), which a person adds" ;;
   esac
   jq -c '[.[0] | {name, from, to, files}]' "$updates_file" > "$work/outside-updates.json"
   updates_file="$work/outside-updates.json"
@@ -1057,7 +1064,7 @@ bump_packages() {
   # an update outside the constraint moves its manifest (and a Go major path the module's imports)
   if [ "$outside_mode" = 1 ] && [ -n "$list" ]; then
     case "$pkg_kind" in
-      composer) list="$(grep -vxF "$pkg_dir/composer.json" <<<"$list" || true)" ;;
+      composer) list="$(grep -vxE "${pkg_dir//./\\.}/(Modules/[^/]+/)?composer\\.json" <<<"$list" || true)" ;;
       npm) list="$(grep -vxF "$pkg_dir/package.json" <<<"$list" || true)" ;;
       go) list="$(grep -vE "^${pkg_dir//./\\.}/.+\\.go\$" <<<"$list" || true)" ;;
     esac

@@ -83,8 +83,8 @@ jobs:
     timeout-minutes: 60
     env:
       # the helm of the API image (api/Dockerfile.prod)
-      HELM_VERSION: v4.3.2
-      HELM_SHA256: d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983
+      HELM_VERSION: v4.3.3
+      HELM_SHA256: 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656
       KUBECONFORM_VERSION: v0.8.0
       KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
     steps:
@@ -164,12 +164,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # go1.27.4: Go 1.27 with the stdlib security fixes of go1.26.11; every module tested here declares
+      # go1.27.5: Go 1.27 with its security fixes of 2026-12-08; every module tested here declares
       # it. A toolchain GOTOOLCHAIN downloads for a newer go directive has no covdata, so
       # -coverprofile fails on packages without tests: raise this version with the modules.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache-dependency-path: '**/go.sum'
       # The Terraform provider's tests run real plans against the fake API (write-only attributes
       # need Terraform 1.11+); without a terraform binary every test would download one.

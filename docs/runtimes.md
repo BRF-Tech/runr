@@ -609,11 +609,11 @@ name: C
 extensions: [c, h]
 versions:
   - version: "17"
-    image: ghcr.io/brf-tech/runr/reqs/alpine:3.24
+    image: ghcr.io/brf-tech/runr/reqs/alpine:3.25
     default: true
 build:
   command: "apk add --no-cache gcc musl-dev >/dev/null && gcc -O2 -static -o /build/out/handler {file}"
-  runImage: ghcr.io/brf-tech/runr/reqs/alpine:3.24
+  runImage: ghcr.io/brf-tech/runr/reqs/alpine:3.25
   source: false
 run:
   mode: exec
@@ -889,7 +889,7 @@ A `build` section makes every saved version a build — the same pipeline Go use
 build:
   image: "{image}"                      # build image (default: the version image)
   command: "gcc -O2 -static -o /build/out/handler {file}"
-  runImage: ghcr.io/brf-tech/runr/reqs/alpine:3.24   # final image (default: the version image)
+  runImage: ghcr.io/brf-tech/runr/reqs/alpine:3.25   # final image (default: the version image)
   source: false                         # copy the code into /app/code of the final image (default true)
   files:                                # extra files placed next to the code before the build
     runr_wrapper_.go: {http: "…", schedule: "…"}

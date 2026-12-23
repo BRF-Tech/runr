@@ -131,7 +131,7 @@ the one place that defines them:
 | Pin | Image | Suites |
 |-----|-------|--------|
 | `WRAPPER_VERSION` | `ghcr.io/brf-tech/runr/wrapper` | `test-runtimes` and every suite that prepares the runtime plugin e2e |
-| `WASM_RUNTIME_VERSION` | `ghcr.io/brf-tech/runr/exec-wasm-<lang>` | `test-wasm` (rust, js), `test-images` (exec) |
+| `WASM_RUNTIME_VERSION` | `ghcr.io/brf-tech/runr/exec-wasm-<lang>` | `test-wasm` (rust, go, js), `test-images` (exec) |
 | `HF_SERVE_VERSION` | `ghcr.io/brf-tech/runr/hf-serve` | `test-ai` |
 
 - **The pins are the product's defaults.** `runtime/test/runtime_images_test.sh` fails while they

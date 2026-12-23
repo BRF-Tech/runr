@@ -364,7 +364,13 @@
             "versionDiscovery": {
                 "repository": "ghcr.io/brf-tech/runr/exec-bun",
                 "image": "ghcr.io/brf-tech/runr/exec-bun:{version}",
-                "eol": "bun"
+                "eol": "bun",
+                "lifecycle": {
+                    "1.4": {
+                        "deprecated": "2026-12-21",
+                        "sunset": "2027-03-22"
+                    }
+                }
             },
             "handler": {
                 "file": "main",
@@ -667,7 +673,7 @@
                 "source": false,
                 "files": {
                     "go.mod": "module runr-function\n\ngo 1.22\n\nrequire github.com/spinframework/spin-go-sdk/v2 v2.2.1\n",
-                    "spin.toml": "#:schema https://schemas.spinframework.dev/spin/manifest-v2/latest.json\n# Default Spin manifest of a wasm-go function (build.files). One component serves every path;\n# RunR's triggers (http, queue, schedule) all arrive as HTTP requests on it.\nspin_manifest_version = 2\n\n[application]\nname = \"runr-function\"\nversion = \"0.1.0\"\ndescription = \"A RunR function (Go, TinyGo + Spin Go SDK)\"\n\n[[trigger.http]]\nroute = \"/...\"\ncomponent = \"function\"\n\n[component.function]\nsource = \"main.wasm\"\n# outbound HTTP(S) to any host; narrow it in a project's own spin.toml\nallowed_outbound_hosts = [\"https://*:*\", \"http://*:*\"]\n\n[component.function.build]\ncommand = \"tinygo build -target=wasip1 -gc=leaking -buildmode=c-shared -no-debug -o main.wasm .\"\n"
+                    "spin.toml": "#:schema https://schemas.spinframework.dev/spin/manifest-v2/latest.json\n# Default Spin manifest of a wasm-go function (build.files). One component serves every path;\n# RunR's triggers (http, queue, schedule) all arrive as HTTP requests on it.\nspin_manifest_version = 2\n\n[application]\nname = \"runr-function\"\nversion = \"0.1.0\"\ndescription = \"A RunR function (Go, TinyGo + Spin Go SDK)\"\n\n[[trigger.http]]\nroute = \"/...\"\ncomponent = \"function\"\n\n[component.function]\nsource = \"main.wasm\"\n# outbound HTTP(S) to any host; narrow it in a project's own spin.toml\nallowed_outbound_hosts = [\"https://*:*\", \"http://*:*\"]\n\n# -scheduler=none: the SDK's request handler is an export called outside any goroutine, and TinyGo\n# 0.44 and later trap there on the first defer when they have a scheduler. A handler cannot start\n# goroutines (waiting for one trapped before, too): `go` is a build error.\n[component.function.build]\ncommand = \"tinygo build -target=wasip1 -gc=leaking -scheduler=none -buildmode=c-shared -no-debug -o main.wasm .\"\n"
                 }
             },
             "run": {

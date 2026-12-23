@@ -10,10 +10,10 @@ Five runtime plugins then appear in that region's runtime picker, marked **Wasm*
 | Runtime | Language | Toolchain | Handler |
 |---|---|---|---|
 | `wasm-rust` | Rust | **4.2**: cargo, `wasm32-wasip2`, Spin Rust SDK 8 (async, WASIp3) · **4.1**: `wasm32-wasip1`, Spin Rust SDK 5.2 | 4.2: `#[http_service] async fn handle(req: Request) -> anyhow::Result<impl IntoResponse>` · 4.1: `#[http_component] fn handle(req: Request) -> …` |
-| `wasm-go` | Go | TinyGo 0.44, Spin Go SDK v2 | `spinhttp.Handle(func(w http.ResponseWriter, r *http.Request))` in `init()` |
+| `wasm-go` | Go | TinyGo 0.45, Spin Go SDK v2 | `spinhttp.Handle(func(w http.ResponseWriter, r *http.Request))` in `init()` |
 | `wasm-js` | JavaScript / TypeScript | **4.2**: esbuild 0.28 · **4.1**: esbuild 0.25; Spin JS SDK (StarlingMonkey) | `addEventListener('fetch', (event) => event.respondWith(...))` |
 | `wasm-python` | Python | componentize-py 0.25, Spin Python SDK 5.0 | `class HttpHandler(http.Handler)` with `async def handle_request(self, request)` |
-| `wasm-exec` | any language with a WASI target — C / C++, Zig, Go (TinyGo), an uploaded module | wasi-sdk 34, Zig 0.17, TinyGo 0.44; no SDK | a command module on Spin's WAGI executor: the request on stdin and in CGI variables, the response on stdout ([wasm-exec](#wasm-exec)) |
+| `wasm-exec` | any language with a WASI target — C / C++, Zig, Go (TinyGo), an uploaded module | wasi-sdk 34, Zig 0.17, TinyGo 0.45; no SDK | a command module on Spin's WAGI executor: the request on stdin and in CGI variables, the response on stdout ([wasm-exec](#wasm-exec)) |
 
 A Wasm function starts as a WebAssembly instance inside the shim — no container image filesystem
 to unpack, no language runtime to boot — and the shim keeps the compiled native code of each
@@ -60,7 +60,7 @@ Deploy
 
 | Shim | Release | Runtime handler | RuntimeClass | Runs |
 |---|---|---|---|---|
-| Spin (required) | containerd-shim-spin v0.27.2-runr.3 — RunR's build of upstream v0.27.2 (Spin runtime 4.2) | `spin-runr` | `wasmtime-spin-v2` | Spin apps — the five `wasm-*` runtimes, `wasm-exec` included |
+| Spin (required) | containerd-shim-spin v0.29.0-runr.1 — RunR's build of upstream v0.29.0 (Spin runtime 4.4) | `spin-runr` | `wasmtime-spin-v2` | Spin apps — the five `wasm-*` runtimes, `wasm-exec` included |
 | Wasmtime (optional) | containerd-shim-wasmtime v0.6.1 | `wasmtime-runr` | `wasmtime-v1` | WASI command modules and components packaged as OCI images, for platform runtimes that set `runtimeClass: wasmtime-v1` |
 
 The RuntimeClass name `wasmtime-spin-v2` is the one the Spin operator uses, so Spin apps written
@@ -71,9 +71,9 @@ and reports it instead of replacing it.
 
 ### The Spin shim RunR installs
 
-RunR installs its own build of containerd-shim-spin: **v0.27.2-runr.3**, the image
-`ghcr.io/brf-tech/runr/containerd-shim-spin:v0.27.2-runr.3`, built from `runtime/wasm-shim-spin`. It is the
-upstream v0.27.2 tag with one change in the runwasi library it is built on (containerd-shim-wasm 1.0.1):
+RunR installs its own build of containerd-shim-spin: **v0.29.0-runr.1**, the image
+`ghcr.io/brf-tech/runr/containerd-shim-spin:v0.29.0-runr.1`, built from `runtime/wasm-shim-spin`. It is the
+upstream v0.29.0 tag with one change in the runwasi library it is built on (containerd-shim-wasm 1.0.1):
 the Linux containers of a Wasm pod run with the environment of their pod spec. Upstream's
 containerd-shim-spin v0.16.0 and later start them with the shim's own environment, and Knative's queue-proxy, which
 reads its configuration from its environment (`CONTAINER_CONCURRENCY`, `SERVING_*`, …), exits at
@@ -301,9 +301,9 @@ WASI command — a preview 1 module (`wasm32-wasip1`, a `_start` export) or a WA
 it writes to stdout is the response. This is Spin's **WAGI** executor (`executor = { type = "wagi" }`
 of an HTTP trigger).
 
-**Why it works on the pinned shim.** RunR's containerd-shim-spin v0.27.2-runr.3 (`WasmShim.php`)
-embeds Spin 4.2.6; its `spin-trigger-http` crate has the WAGI executor (`crates/trigger-http/src/wagi.rs` at
-`v4.2.6`: CGI headers in the environment, the body on stdin, argv from `argv`, the module's
+**Why it works on the pinned shim.** RunR's containerd-shim-spin v0.29.0-runr.1 (`WasmShim.php`)
+embeds Spin 4.4.0; its `spin-trigger-http` crate has the WAGI executor (`crates/trigger-http/src/wagi.rs` at
+`v4.4.0`: CGI headers in the environment, the body on stdin, argv from `argv`, the module's
 `wasi:cli/run` called once per request), and the shim turns a preview 1 command module into a
 component on load with Spin's WASI command adapter (`spin-componentize`: a core module with
 `_start` and no wit-bindgen metadata is adapted with `wasi_snapshot_preview1.command`); a WASI 0.2
@@ -359,7 +359,7 @@ which WAGI modules do not read.
 ### Building
 
 The build Job runs `runr-wasm-exec build` in `ghcr.io/brf-tech/runr/exec-wasm-exec:4.1` (wasi-sdk 34, Zig
-0.17, TinyGo 0.44 with wasm-tools 1.263, the Spin CLI 4.3, `runtimes/wasm-exec` of BRF-Tech/runr-runtimes); the first match
+0.17, TinyGo 0.45 with wasm-tools 1.263, the Spin CLI 4.3, `runtimes/wasm-exec` of BRF-Tech/runr-runtimes); the first match
 makes `main.wasm`:
 
 | The project has | Build |
@@ -473,7 +473,10 @@ What follows from the model for the languages:
 - **Rust**: crates that compile to `wasm32-wasip2` (4.2) or `wasm32-wasip1` (4.1) work; crates
   that need threads, `std::process` or native C libraries are for the regular runtimes.
 - **Go**: TinyGo compiles a large part of the standard library; code that relies on `cgo` or on
-  reflection-heavy packages is checked with `tinygo build` first.
+  reflection-heavy packages is checked with `tinygo build` first. A `wasm-go` function is built with
+  `-scheduler=none`, so it cannot start goroutines (`go` is a build error). A project with a
+  `spin.toml` of its own needs that flag in its `tinygo build` command: with TinyGo 0.44 and newer
+  a component built without it answers every request with a 500.
 - **JavaScript / TypeScript**: web APIs (`fetch`, `Request`, `Response`, `URL`, `TextEncoder`,
   `crypto.subtle`, ...) are there; Node.js built-in modules (`fs`, `net`, `child_process`) belong
   to the `nodejs` runtime.
@@ -575,7 +578,7 @@ generation: the starter code, the default build files (`Cargo.toml`, `package.js
 builds with componentize-go, which needs WASIp3 support in Go itself; until a Go release has it
 ([golang/go#76775](https://github.com/golang/go/pull/76775)) only a patched Go of a personal fork
 would build it, so wasm-go 4.2 waits for that release. Both versions run on the same Spin shim:
-Spin 4.2.6 (the shim's runtime) serves the WASIp3 components of 4.2 as it serves the components
+Spin 4.4.0 (the shim's runtime) serves the WASIp3 components of 4.2 as it serves the components
 of 4.1.
 
 - **New projects** get 4.2 of Rust and JavaScript unless they pick 4.1 in the runtime picker
@@ -600,7 +603,7 @@ and BRF-Tech/runr-runtimes builds a version with a directory of its own
 
 | Component | Version |
 |---|---|
-| containerd-shim-spin | v0.27.2-runr.3: v0.27.2 built by RunR (Spin runtime 4.2.6, runwasi containerd-shim-wasm 1.0.1 with the pod environment for Linux containers) |
+| containerd-shim-spin | v0.29.0-runr.1: v0.29.0 built by RunR (Spin runtime 4.4.0, runwasi containerd-shim-wasm 1.0.1 with the pod environment for Linux containers) |
 | containerd-shim-wasmtime | v0.6.1 |
 | Spin CLI in the build images | 4.3.0 (every build image the same) |
 | Rust | 4.1: 1.99, `wasm32-wasip1`, spin-sdk 5.2 · 4.2: 1.99, `wasm32-wasip2`, spin-sdk 8.0 |

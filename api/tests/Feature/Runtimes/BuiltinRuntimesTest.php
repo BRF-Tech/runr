@@ -35,11 +35,11 @@ class BuiltinRuntimesTest extends TestCase
         'pytorch' => "import torch\n\ndef handler(event, context):\n    \"\"\"PyTorch inference handler\"\"\"\n    tensor = torch.tensor([[1.0, 2.0], [3.0, 4.0]])\n    result = tensor.mean().item()\n    return {\"statusCode\": 200, \"body\": f\"PyTorch {torch.__version__} — mean: {result}\"}",
     ];
 
-    /** Dependency file + default content of new FaaS projects, as before */
+    /** Dependency file + default content of new FaaS projects, as before; php's predis moved to 3: Composer 2.9 refuses predis up to 3.7.0 (PKSA-b567-hr8h-6y87) */
     private const PREVIOUS_DEPENDENCIES = [
         'python' => ['requirements.txt', "redis>=5.0\n"],
         'nodejs' => ['package.json', '{"dependencies":{"ioredis":"^5"}}'],
-        'php' => ['composer.json', '{"require":{"predis/predis":"^2.0"}}'],
+        'php' => ['composer.json', '{"require":{"predis/predis":"^3.8.1"}}'],
         'tensorflow' => ['requirements.txt', ''],
         'pytorch' => ['requirements.txt', ''],
         'go' => [null, null],

@@ -1,6 +1,6 @@
 module github.com/brf-tech/runr/runtime/agent
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674

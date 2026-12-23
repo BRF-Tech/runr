@@ -479,16 +479,23 @@ pin_versions() {
 }
 
 # pin_line LINE VERSION — the release line of a pin's version (DEPS_PINS' LINE): its major (a 0.x
-# version: its minor), or its major.minor (minor, patch, toolchain-minor)
+# version: its minor), or its major.minor (minor, minor2, patch, toolchain-minor)
 pin_line() {
   local v="${2#v}" maj min
   maj="${v%%.*}"
   min="$(cut -d. -f2 <<<"${v}.0")"
   case "$1" in
-    minor|patch|toolchain-minor) echo "${maj}.${min}" ;;
+    minor|minor2|patch|toolchain-minor) echo "${maj}.${min}" ;;
     toolchain-major) echo "$maj" ;;
     *) if [ "$maj" = 0 ]; then echo "0.${min}"; else echo "$maj"; fi ;;
   esac
+}
+
+# minor_far NEW OLD — NEW is of a newer major than OLD, or at least two minors above it
+minor_far() {
+  local n="${1#v}" o="${2#v}"
+  [ "${n%%.*}" = "${o%%.*}" ] || return 0
+  [ "$(cut -d. -f2 <<<"$n")" -ge "$(($(cut -d. -f2 <<<"$o") + 2))" ]
 }
 
 # pin_current ROW — "VERSION<TAB>FILE…": the version the places of a row pin, every file that pins
@@ -555,15 +562,17 @@ detect_pins() {
           updates="$(jq -c --arg n "$name" --arg f "$from" --arg t "${prefix}${best}" --arg files "$where" \
             '. + [{name: $n, from: $f, to: $t, files: ($files | split(" "))}]' <<<"$updates")"
         fi
-        # a newer line: a person's (patch: the newest row of its set reports it)
-        if [ "$line" != patch ] && [ -n "$newest" ] && deps_is_newer "$newest" "${from#v}" && [ "$(pin_line "$line" "$newest")" != "$(pin_line "$line" "$from")" ] \
+        # a newer line: a person's (patch: the newest row of its set reports it; minor2: from the
+        # second newer minor on)
+        if [ "$line" != patch ] && { [ "$line" != minor2 ] || minor_far "$newest" "$from"; } && [ -n "$newest" ] && deps_is_newer "$newest" "${from#v}" && [ "$(pin_line "$line" "$newest")" != "$(pin_line "$line" "$from")" ] \
           && ! held_major "$group" "$name" "${prefix}${newest}" "$from"; then
           label="$(series "${prefix}${newest}")"
           why=""
-          if [ "$line" = minor ]; then
-            label="${prefix}$(pin_line minor "$newest").x"
-            why="a new minor of a pin the bot moves within its minor only: for the API image's newest kubectl a person adds the next minor to its set (one kubectl for every second Kubernetes minor, docs/development.md); the workflows' kubectl moves to the newest stable minor"
-          fi
+          case "$line" in
+            minor) why="a new minor of a pin the bot moves within its minor only: the workflows' kubectl is the minor of the suites' Kind node (kind-suite.yml), so both move together" ;;
+            minor2) why="a Kubernetes minor the API image's kubectl set does not cover: a person adds the next minor to its set (one kubectl for every second Kubernetes minor, docs/development.md)" ;;
+          esac
+          [ -z "$why" ] || label="${prefix}$(pin_line minor "$newest").x"
           outside "$group" "$name" "$from" "${prefix}${newest}" "${prefix}$(pin_line "$line" "$from")" "$where" "$label" "$why"
         fi ;;
     esac

@@ -8,8 +8,67 @@ did not change says so.
 
 ## [Unreleased]
 
+## [0.7.19] - 2026-12-23
+
+### Upgrade notes
+
+- **Upgrading from 0.7.18 needs no migration and no new value.** The API, Horizon, the scheduler
+  and Reverb restart once on the new image, and the region Job moves what the regions run: the
+  region agent and the event gateway to 0.7.19, the region Traefik to chart 43.3.1 (v3.8.2), and,
+  where a region has them, gateway-auth to 1.2.0 and the Spin shim to v0.29.0-runr.1 ([0.7.18 →
+  0.7.19 in upgrade.md](docs/upgrade.md#0718--0719)).
+- **A region that pulls through a mirror of its own needs the new images there before the
+  upgrade**: `agent:0.7.19`, `queue-consumer:0.7.19`, `gateway-auth:1.2.0`, `image-upload:1.3.0`,
+  `supply-chain:1.1.6`, `containerd-shim-spin:v0.29.0-runr.1`, `reqs/traefik:v3.8.2` and
+  `reqs/alpine:3.25`, all under `ghcr.io/brf-tech/runr`.
+- **Deploy Go functions on WebAssembly (`wasm-go`) again**: those built since 2026-11-11 answer every
+  request with a 500. A project with a `spin.toml` of its own adds `-scheduler=none` to its
+  `tinygo build` command first.
+- **The CRDs of two charts changed, and Helm leaves the installed ones.** RunR needs no CRD step.
+  For Traefik or monitoring objects of your own that use the new fields, apply the charts' CRDs
+  first; Traefik's go before `helm upgrade`, because the region Job starts right after it (the
+  commands are in [upgrade.md](docs/upgrade.md#the-crds-of-traefik-and-kube-prometheus-stack)).
+- **Two charts wait for you on an installed region**: `php artisan cluster:patch-observability`
+  moves kube-prometheus-stack to 96.9.3 and `php artisan registry:upgrade-zot <region>` moves Zot
+  to 0.2.2.
+- **The CLI, the Terraform provider and runr.sh move from 0.7.17 to 0.7.19.** 0.7.18, a dependency
+  release, had none of its own. From 0.7.17, upgrade straight to 0.7.19.
+- **From 0.7.16 or earlier, read [0.7.16 → 0.7.17](docs/upgrade.md#0716--0717) first**: a PHP
+  function that requires predis/predis 2 fails its next build. From 0.7.11 or earlier, also read
+  [0.7.11 → 0.7.12](docs/upgrade.md#0711--0712), a security release.
+- **Back to 0.7.18 is a `helm rollback`**; nothing runs on the database. The region Traefik stays
+  on chart 43.3.1. The rollback brings back the Composer packages and the Go standard library this
+  release replaces, with their advisories.
+
+### Fixed
+
+- **Go functions on WebAssembly answer again** (`wasm-go`). Built since 2026-11-11 (TinyGo 0.44 and
+  newer), such a function answered every request with a 500. The runtime's default `spin.toml` builds
+  with `-scheduler=none` now, and so does `examples/wasm/go`. Deploy such a function again to rebuild
+  it. **A project with a `spin.toml` of its own adds `-scheduler=none` to its `tinygo build` command
+  itself.** Goroutines are a build error with it.
+- **The API image builds again.** It installed phpredis without a version, which failed the
+  build from the day 6.4.0 came out (2026-12-22). phpredis is pinned to 6.3.0, and the dependency
+  check follows the pin.
+
 ### Changed
 
+- **RunR's helper images run on Alpine 3.25**, not 3.24: the region images (agent, event gateway), the
+  supply-chain image, the Spin shim's carrier, the init container of a build and the sandbox, Kata
+  and WebAssembly installers. A region that pulls through a mirror of its own needs
+  `ghcr.io/brf-tech/runr/reqs/alpine:3.25` there first. Go functions keep Alpine 3.24, which their
+  runtime names (supported until 2028).
+- **The Spin shim is containerd-shim-spin v0.29.0** (`containerd-shim-spin:v0.29.0-runr.1`, Spin
+  runtime 4.4.0 with Wasmtime 51; v0.27.2 and Spin 4.2.6 before), with the same change in its runwasi
+  library. A WebAssembly region moves to it by itself (`region:reconcile`, step `wasm-sandbox`): the
+  installer replaces the binary on its nodes. A region that pulls through a mirror of its own needs
+  the image there first.
+- **Go 1.27.5.** Every module (the region agent, the queue consumer, gateway-auth, image-upload, the
+  CLI, the Terraform provider, the dev stack's Sentry tunnel and the Q interpreter example) declares
+  `go 1.27.5` and CI runs it: the standard library's security fixes of 2026-12-08 (`encoding/json`,
+  `encoding/json/v2`, `mime`, `mime/multipart`, `net/http`). gateway-auth is `1.2.0` and image-upload
+  `1.3.0` now, so the release builds both again; a region that pulls through a mirror of its own
+  needs them there first.
 - **GitHub Actions pins moved** (minor and patch updates, nothing a release image ships):
   actions/create-github-app-token v3.4.0 → v3.5.0.
 - **Sandbox SDK (Node) npm packages moved** (minor and patch updates, nothing a release image
@@ -21,6 +80,49 @@ did not change says so.
 - **Console npm packages: @playwright/test 1.66.1** (outside the constraint: @playwright/test 1.65.2
   → 1.66.1, outside `1.65.2` before; now `1.66.1` in vue/package.json). Nothing a release image
   ships changes: it lands on next.
+- **API Composer packages moved** (minor and patch updates): league/commonmark 2.10.14 → 2.11.1,
+  phpseclib/phpseclib 3.0.59 → 3.0.60, sentry/sentry-laravel 4.31.0 → 4.32.0, nunomaduro/collision
+  v8.9.6 → v8.10.0, sentry/sentry 4.38.0 → 4.40.0, filp/whoops 2.19.3 → 2.19.5. The release's images
+  carry them.
+- **API Composer packages: socialiteproviders/microsoft 5.0.0** (a new major version:
+  socialiteproviders/microsoft 4.14.1 → 5.0.0, outside `^4.0` before; now `^5.0` in
+  api/composer.json). The release's images carry it; an installed region needs no step.
+- **CI tool pins moved** (minor and patch updates, nothing a release image ships): helm v4.3.2 →
+  v4.3.3, kubectl v1.37.3 → v1.37.4, govulncheck v1.10.0 → v1.11.0.
+- **Image tool pins moved** (minor and patch updates): helm v4.3.2 → v4.3.3, kubectl-1.35 v1.35.11 →
+  v1.35.12, kubectl-1.37 v1.37.3 → v1.37.4, scalar 1.85.0 → 1.89.0, syft 1.57.2 → 1.58.0, cosign
+  3.1.6 → 3.1.7, oras 1.4.0 → 1.5.0, supply-chain image 1.1.5 → 1.1.6 (its own version:
+  release-images.yml builds it). The release's images carry them.
+- **Region Traefik chart 43.3.1** (from 43.0.0; Traefik v3.8.0 → v3.8.2). New regions install it;
+  `region:reconcile` moves the Traefik of an existing region to it (step `traefik-chart`), one pod
+  at a time. Its CRDs changed (apicatalogitems.hub.traefik.io, apiportalauths.hub.traefik.io,
+  apiportals.hub.traefik.io, managedapplications.hub.traefik.io, serverstransports.traefik.io,
+  serverstransporttcps.traefik.io): Helm never upgrades a chart's CRDs, so an installed region keeps
+  the old ones, with which the upgrade suite passed; to take the new ones, apply them on the
+  region's cluster before that step: `helm show crds traefik --repo https://traefik.github.io/charts
+  --version 43.3.1 | kubectl apply --server-side --force-conflicts -f -`. Its image is
+  `ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2`, which the dependency test bot copied into the reqs
+  mirror from `docker.io/library/traefik:v3.8.2`.
+- **Zot chart 0.2.2** (from 0.1.135; Zot v2.1.23 → v2.1.24). Registries set up from now on run it;
+  an installed Zot keeps its chart and version until `php artisan registry:upgrade-zot <region>`,
+  which restarts the registry.
+- **kube-prometheus-stack 96.9.3** (from 94.1.0, a new major version; Prometheus Operator v0.95.2 →
+  v0.96.0). Regions installed from now on run it; an installed region keeps its chart until `php
+  artisan cluster:patch-observability`, a change back to RunR's own monitoring or a new Serving
+  install moves it. Its CRDs changed (alertmanagerconfigs.monitoring.coreos.com,
+  alertmanagers.monitoring.coreos.com, prometheusagents.monitoring.coreos.com,
+  prometheuses.monitoring.coreos.com, thanosrulers.monitoring.coreos.com): Helm never upgrades a
+  chart's CRDs, so an installed region keeps the old ones, with which the upgrade suite passed; to
+  take the new ones, apply them on the region's cluster before that step: `helm show crds
+  kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts --version 96.9.3 |
+  kubectl apply --server-side --force-conflicts -f -`.
+- **Console npm packages moved** (minor and patch updates): @lucide/vue 1.91.0 → 1.95.0, @sentry/vue
+  11.27.0 → 11.29.0, @vitejs/plugin-vue 6.1.1 → 6.1.2, dompurify 3.5.1 → 3.5.2, eslint-plugin-vue
+  10.13.0 → 10.14.0, flag-icons 7.8.0 → 7.9.0, globals 17.15.0 → 17.15.1, jsdom 31.2.0 → 31.3.0 and
+  50 more. The release's images carry them.
+- **Console npm packages: cronstrue 3.71.0** (outside the constraint: cronstrue 3.68.0 → 3.71.0,
+  outside `3.68.0` before; now `3.71.0` in vue/package.json). The release's images carry it; an
+  installed region needs no step.
 
 ## [0.7.18] - 2026-12-19
 
@@ -5768,7 +5870,8 @@ Initial tagged release.
 - API gateways with routes, in-app notifications and support tickets.
 - Helm chart with a single-tenant / multi-tenant edition, an install form (`values.schema.json`), generated secrets and a Traefik ingress; a Docker Compose setup for development.
 
-[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.18...main
+[Unreleased]: https://github.com/brf-tech/runr/compare/v0.7.19...main
+[0.7.19]: https://github.com/brf-tech/runr/releases/tag/v0.7.19
 [0.7.18]: https://github.com/brf-tech/runr/releases/tag/v0.7.18
 [0.7.17]: https://github.com/brf-tech/runr/releases/tag/v0.7.17
 [0.7.16]: https://github.com/brf-tech/runr/releases/tag/v0.7.16

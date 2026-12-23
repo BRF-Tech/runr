@@ -87,6 +87,115 @@ edit projects, deploy or change regions in that time: the previous version canno
 migration has just encrypted, shows env vars as empty and would save that. Its region status
 checks fail in that window and the new version's next check reports the region again.
 
+## 0.7.18 → 0.7.19
+
+0.7.19 carries upstream security fixes (the API's Composer packages, Go 1.27.5) and the dependency
+updates that waited for a change in RunR: a newer region Traefik, the Spin shim on Spin 4.4, and
+new majors of two charts. It also repairs Go functions on WebAssembly. There is no database
+migration, the images keep their names, and nothing has to be set ([Procedure](#procedure)). The
+CLI, the Terraform provider and runr.sh move from 0.7.17 to 0.7.19.
+
+**A region that pulls through a mirror of its own** needs these images there before the upgrade
+([Order of operations](#order-of-operations)):
+
+- `ghcr.io/brf-tech/runr/agent:0.7.19` and `ghcr.io/brf-tech/runr/queue-consumer:0.7.19`
+- `ghcr.io/brf-tech/runr/gateway-auth:1.2.0`
+- `ghcr.io/brf-tech/runr/image-upload:1.3.0`
+- `ghcr.io/brf-tech/runr/supply-chain:1.1.6`
+- `ghcr.io/brf-tech/runr/containerd-shim-spin:v0.29.0-runr.1` (regions with WebAssembly support)
+- `ghcr.io/brf-tech/runr/reqs/traefik:v3.8.2`
+- `ghcr.io/brf-tech/runr/reqs/alpine:3.25`
+
+### What moves by itself in 0.7.19
+
+- **The API's Composer packages**: phpseclib/phpseclib 3.0.60 fixes 13 advisories, one of them
+  critical (a certificate fetched while validating another one was trusted as a CA), and
+  league/commonmark 2.11.1 fixes one ([#132](https://github.com/brf-tech/runr/issues/132) lists
+  them). Microsoft sign-in runs on socialiteproviders/microsoft 5.0.0; its settings stay as they
+  are. The API, Horizon, the scheduler and Reverb restart once on the new image.
+- **Go 1.27.5**, whose standard library fixes security issues of 2026-12-08 in `encoding/json`,
+  `encoding/json/v2`, `mime`, `mime/multipart` and `net/http`. The region Job rolls `agent:0.7.19`
+  and `queue-consumer:0.7.19` out as in every release, and gateway-auth 1.2.0 where a region runs
+  it (step `gateway-auth`, its pods roll once). Uploads and organization transfers use
+  image-upload 1.3.0 from the upgrade on.
+- **The region Traefik: chart 43.3.1 and Traefik v3.8.2** (from 43.0.0 and v3.8.0).
+  `region:reconcile` moves the Traefik of every region (step `traefik-chart`, one pod at a time).
+  With `knative.traefikImage` set, the region keeps that image on the new chart. Traefik v3.8.1
+  fixed four upstream advisories (GHSA-h422-c34x-hh7w, GHSA-m3gr-xf9r-m4pm, GHSA-mr26-95m4-7g93,
+  GHSA-wggr-xpvg-397w). Since v3.8.2 Traefik logs a warning for every TLS option that also allows
+  TLS 1.2 or a key exchange that is not post-quantum, RunR's own options among them: it changes
+  nothing for the connections.
+- **The Spin shim v0.29.0-runr.1** (Spin 4.4.0; v0.27.2-runr.3 and Spin 4.2.6 before) on
+  WebAssembly regions (step `wasm-sandbox`). The installer replaces the binary on each Wasm node in
+  place, one node at a time; running Wasm pods keep the shim they started with.
+- **The supply-chain image 1.1.6** for the region's supply-chain Jobs from now on: syft 1.58.0,
+  cosign 3.1.7 and oras 1.5.0.
+
+- **Helper images on Alpine 3.25**: the init container of a build and the sandbox, Kata and
+  WebAssembly installers. Go functions keep Alpine 3.24, which their runtime names.
+
+### What waits for you in 0.7.19
+
+- **Go functions on WebAssembly (`wasm-go`) built since 2026-11-11** answer every request with a
+  500 until they are built again: deploy them once more. A project with a `spin.toml` of its own
+  first adds `-scheduler=none` to the `tinygo build` command there. With the flag a goroutine is a
+  build error; a handler that waited for one failed before, too.
+- **kube-prometheus-stack 96.9.3** (from 94.1.0; Prometheus Operator v0.95.2 → v0.96.0) does not
+  reach an installed region by itself: `php artisan cluster:patch-observability [REGION-ID]` moves
+  it when it suits the region. RunR runs neither the chart's Grafana nor its Alertmanager, which
+  the chart's two majors changed. Regions set up from now on run it.
+- **Zot chart 0.2.2** (from 0.1.135; Zot v2.1.23 → v2.1.24): an installed registry moves with
+  `php artisan registry:upgrade-zot <region>`, which restarts it. New registries run it.
+- **The CLI 0.7.19 and the Terraform provider 0.7.19** are the ones of 0.7.17 built with Go
+  1.27.5; commands, flags, resources and data sources did not change. There is no 0.7.18 of either.
+  `curl -fsSL https://runr.sh/install.sh | sh` installs the CLI; a pinned `RUNR_VERSION=v0.7.17`
+  keeps working until you move it to `v0.7.19`. `version = "~> 0.6"` takes the provider on the next
+  `terraform init -upgrade`.
+
+### The CRDs of Traefik and kube-prometheus-stack
+
+Both charts changed their CRDs, and Helm never upgrades the CRDs of an installed chart. An installed
+region keeps the old ones, and RunR works with them: the upgrade suite passed so. Apply the new ones
+only for objects of your own that use what they add, on the region's cluster. `--force-conflicts` is
+needed because Helm created the installed CRDs and owns their fields.
+
+Traefik's, for your own ServersTransports and ServersTransportTCPs with the new TLS fields
+(`curvePreferences`; for TCP also `cipherSuites`, `minVersion` and `maxVersion`). Run it before
+`helm upgrade`: the region Job moves Traefik right after it.
+
+```sh
+helm show crds traefik --repo https://traefik.github.io/charts --version 43.3.1 | \
+  kubectl apply --server-side --force-conflicts -f -
+```
+
+kube-prometheus-stack's, before `cluster:patch-observability`:
+
+```sh
+helm show crds kube-prometheus-stack --repo https://prometheus-community.github.io/helm-charts \
+  --version 96.9.3 | kubectl apply --server-side --force-conflicts -f -
+```
+
+### Coming from 0.7.17 or earlier
+
+From 0.7.17, upgrade straight to 0.7.19: 0.7.18 moved Go modules of the event gateway and needs no
+step ([0.7.17 → 0.7.18](#0717--0718)). From 0.7.13 to 0.7.16, upgrade straight to 0.7.19 and read
+[0.7.16 → 0.7.17](#0716--0717) first: a PHP function that requires predis/predis 2 fails its next
+build until its `composer.json` asks for `^3.8.1`. From 0.7.12, upgrade straight to 0.7.19 and read
+the same section. From 0.7.11 or earlier, also read [0.7.11 → 0.7.12](#0711--0712): 0.7.12 is a
+security release for projects reached only through their gateway, and the region Job of the upgrade
+closes an own address an earlier release opened.
+
+### Back to 0.7.18
+
+A `helm rollback` (`helm history runr -n runr` lists the revisions); nothing runs on the database.
+The region Job of the rollback moves the region agent, the event gateway, gateway-auth and the Spin
+shim back to 0.7.18's (gateway-auth 1.1.3, the shim v0.27.2-runr.3). The region Traefik stays on
+chart 43.3.1 (v3.8.2): 0.7.18's `region:reconcile` moves no Traefik to an older chart and warns that
+it stays. A region moved to kube-prometheus-stack 96.9.3, or a registry moved to Zot chart 0.2.2,
+stays on it. The API is back on the Composer packages this release replaced, and gateway-auth and
+image-upload on the older Go, with the advisories they carry, so go back only for as long as it
+takes to upgrade again. **Never uninstall** to go back.
+
 ## 0.7.17 → 0.7.18
 
 0.7.18 is a dependency release of 0.7.17, made by the dependency test bot: it moves one dependency

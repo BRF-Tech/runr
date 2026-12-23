@@ -178,7 +178,7 @@ class ZotManifests
             'log' => ['level' => 'info'],
             'extensions' => [
                 'sync' => [
-                    // Pinned chart (ZotRegistryService::ZOT_CHART_VERSION) = zot v2.1.23
+                    // Pinned chart (ZotRegistryService::ZOT_CHART_VERSION) = zot v2.1.24
                     'registries' => self::syncRegistries(true),
                 ],
             ],
@@ -221,7 +221,7 @@ class ZotManifests
     }
 
     /**
-     * Whether the Zot image (e.g. ghcr.io/project-zot/zot:v2.1.23) accepts manifestCheckInterval.
+     * Whether the Zot image (e.g. ghcr.io/project-zot/zot:v2.1.24) accepts manifestCheckInterval.
      * Unknown (digest-only or unparsable reference) → false, the key would stop an older Zot.
      */
     public static function supportsManifestCheckInterval(?string $zotImage): bool

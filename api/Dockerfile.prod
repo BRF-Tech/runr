@@ -41,7 +41,10 @@ RUN php -r '$min = $argv[1] ?? ""; \
         "$PHP_MIN_VERSION" \
     || { echo "PHP $(php -r 'echo PHP_VERSION;') of the base image is not PHP_MIN_VERSION=${PHP_MIN_VERSION} or a later release of its branch" >&2; exit 1; }
 
-# PHP extensions
+# PHP extensions. phpredis by version: without one, PECL downloads the newest release while the
+# installer answers the build's questions for the one PECL's stable.txt names. The two differed when
+# 6.4.0 came out (2026-12-22, a new question about phpser), and no image could be built.
+ARG PHPREDIS_VERSION=6.3.0
 RUN install-php-extensions \
     pdo \
     pdo_mysql \
@@ -50,7 +53,7 @@ RUN install-php-extensions \
     bcmath \
     pcntl \
     opcache \
-    redis
+    "redis-${PHPREDIS_VERSION}"
 
 # System packages + helm
 # git-daemon: git-http-backend of the project git remotes (/git/<org>/<project>.git)
@@ -58,12 +61,12 @@ RUN install-php-extensions \
 # zstd: organization export packages (docs/org-export.md)
 # helm is pinned and checked against its published SHA-256 (amd64 / arm64), so every build of a
 # release tag gets the same binary
-ARG HELM_VERSION=v4.3.2
+ARG HELM_VERSION=v4.3.3
 RUN apk add --no-cache git git-daemon openssh-client sqlite curl libpq zstd \
     && KUBE_ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')" \
     && case "$KUBE_ARCH" in \
-         amd64) HELM_SHA=d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983 ;; \
-         arm64) HELM_SHA=df31cb61680ef728f82c770e5280dd565617bee6b039d37e85c677288be4bbb0 ;; \
+         amd64) HELM_SHA=6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 ;; \
+         arm64) HELM_SHA=4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637 ;; \
          *) echo "unsupported architecture $KUBE_ARCH" >&2; exit 1 ;; \
        esac \
     && curl -fsSL --retry 5 --retry-all-errors -o /tmp/helm.tar.gz "https://get.helm.sh/helm-${HELM_VERSION}-linux-${KUBE_ARCH}.tar.gz" \
@@ -82,20 +85,20 @@ RUN apk add --no-cache git git-daemon openssh-client sqlite curl libpq zstd \
 # Kubernetes minor (ci/deps/packages.sh)
 ARG KUBECTL_1_31_VERSION=v1.31.14
 ARG KUBECTL_1_33_VERSION=v1.33.13
-ARG KUBECTL_1_35_VERSION=v1.35.11
-ARG KUBECTL_1_37_VERSION=v1.37.3
+ARG KUBECTL_1_35_VERSION=v1.35.12
+ARG KUBECTL_1_37_VERSION=v1.37.4
 RUN KUBE_ARCH="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')" \
     && case "$KUBE_ARCH" in \
          amd64) set -- \
                   1.31 "$KUBECTL_1_31_VERSION" 8791ec7c8966b61420d55103a5fb948de9f0ca3d7306d789734975ad9704bdb0 \
                   1.33 "$KUBECTL_1_33_VERSION" 316d712726d857c20744c57cb36aa47cfc79bc0af7e82cebf3780244b654c073 \
-                  1.35 "$KUBECTL_1_35_VERSION" eeddea383a302f9a633a292af1d886054c7cf152fb407f827f12bfe286dc46d6 \
-                  1.37 "$KUBECTL_1_37_VERSION" 9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c ;; \
+                  1.35 "$KUBECTL_1_35_VERSION" 8f92535a14b567adbda5b48f8192105ad42f53027d9b5f9edb869451809917e6 \
+                  1.37 "$KUBECTL_1_37_VERSION" dbb78632a3ce9f64c5dbe98bf4200d3063ef67f806745cdf95caf0e1497f4ca8 ;; \
          arm64) set -- \
                   1.31 "$KUBECTL_1_31_VERSION" 3abb0c2d7121e1833831f56fd857a93de386e76d14b64baf86220d0afe495209 \
                   1.33 "$KUBECTL_1_33_VERSION" 9fe8aadd5aab9421978c7ac95de6fad304a3c4c0ce9dbf4127579779e0699080 \
-                  1.35 "$KUBECTL_1_35_VERSION" e69973a0b8c23412f2f6bba6a91b98579a1787c4d731fb4cb5987ba273763318 \
-                  1.37 "$KUBECTL_1_37_VERSION" da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f ;; \
+                  1.35 "$KUBECTL_1_35_VERSION" 5b00a68918f73c03b370264504ba5d378b39493d3267130b69f29cab0e019569 \
+                  1.37 "$KUBECTL_1_37_VERSION" 266da77a984d697e61062c7e37ddfee81b95804913ea7e564a9188a04784d871 ;; \
          *) echo "unsupported architecture $KUBE_ARCH" >&2; exit 1 ;; \
        esac \
     && while [ "$#" -ge 3 ]; do \
@@ -139,8 +142,8 @@ COPY --from=vendor /app/vendor ./vendor
 # Scalar's standalone bundle (dist/browser/standalone.js of the npm package @scalar/api-reference),
 # pinned and checked against its SHA-256; the page's fallback for a checkout without it names the
 # same version
-ARG SCALAR_VERSION=1.85.0
-ARG SCALAR_SHA256=c5e6f35024d4cf90d20904e39144694ce7ef255d7685b86a8bd479e2dc68579e
+ARG SCALAR_VERSION=1.89.0
+ARG SCALAR_SHA256=022dce79c4b43771ac3cc1e2e258c6c6267eab683aaa00369e9a358aa7ba1ecd
 RUN mkdir -p public/api/vendor/scalar \
     && curl -fsSL --retry 5 --retry-all-errors -o public/api/vendor/scalar/api-reference.js \
          "https://cdn.jsdelivr.net/npm/@scalar/api-reference@${SCALAR_VERSION}/dist/browser/standalone.js" \
