@@ -36,7 +36,7 @@ language: shell
 extensions: [sh]
 versions:
   - version: "1.0"
-    image: ghcr.io/brf-tech/runr/reqs/alpine:3.24
+    image: ghcr.io/brf-tech/runr/reqs/alpine:3.25
     default: true
 handler:
   file: main

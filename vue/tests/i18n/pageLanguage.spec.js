@@ -12,6 +12,10 @@ vi.mock('@/plugins/echo', () => ({
 vi.mock('@/api/version', () => ({ fetchVersion: vi.fn().mockResolvedValue(null) }))
 vi.mock('@/modules/index', () => ({ moduleRegistry: { appTopSlots: [], viewKey: 0 } }))
 
+// The first case imports the whole console anew (3 s on an idle machine): the default 5 s is too
+// short for it on a busy one
+vi.setConfig({ testTimeout: 30000 })
+
 const Stub = defineComponent({ render: () => h('div') })
 
 /** App.vue with the console's own i18n instance, as the browser `languages` start it. */
